@@ -34,7 +34,7 @@ async function sendResetEmail(to, name, link) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], reply_to: process.env.REPLY_TO_EMAIL || 'contato@bielyystore.com.br', subject: 'Crie sua senha nova da Bielyy Store 🐾', html, text })
+    body: JSON.stringify({ from, to: [to], reply_to: process.env.REPLY_TO_EMAIL || 'bielyystore@gmail.com', subject: 'Crie sua senha nova da Bielyy Store 🐾', html, text })
   });
   if (!r.ok) console.error('Resend recusou o e-mail:', r.status, await r.text().catch(() => ''));
   return r.ok;

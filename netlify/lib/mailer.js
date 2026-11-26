@@ -6,7 +6,7 @@
 
 const SITE_URL = () => (process.env.SITE_URL || 'https://bielyystore.com.br').replace(/\/+$/, '');
 const FROM = () => process.env.ORDER_EMAIL_FROM || 'Bielyy Store <contato@bielyystore.com.br>';
-const REPLY_TO = () => process.env.REPLY_TO_EMAIL || 'contato@bielyystore.com.br';
+const REPLY_TO = () => process.env.REPLY_TO_EMAIL || 'bielyystore@gmail.com';
 const WHATSAPP = 'https://wa.me/5511915971151';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
