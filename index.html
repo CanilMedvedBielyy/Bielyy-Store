@@ -3365,7 +3365,8 @@ const HOME_BANNERS = [
   { img:'banner-virada.jpg', kit:9013, alt:'Kit Virada Tranquila: ajude seu pet a se sentir mais calmo na virada de ano' },
   { img:'banner-pelos.jpg', kit:9014, alt:'Kit Cuidados com os Pelos: Pet Head e escovas Bass para pelos limpos, macios e cheirosos' },
   { img:'banner-praia-2.jpg', kit:9002, alt:'Kit Praia e Piscina: Samoieda com colete salva-vidas Outward Hound, bolas Chuckit! e Kong FlexBall' },
-  { img:'banner-filhote.jpg', kit:9001, alt:'Kit Boas-Vindas Filhote: Kong Puppy, bolinhas, Rewards Ball e patê natural' }
+  { img:'banner-filhote.jpg', kit:9001, alt:'Kit Boas-Vindas Filhote: Kong Puppy, bolinhas, Rewards Ball e patê natural' },
+  { img:'banner-embaixadores.jpg', view:'about', noCta:true, alt:'Parabéns! Nossos novos embaixadores da Bielyy Store: Paçoca, Banguela e Snow' }
 ];
 let HB_IDX = 0;
 function hbList(){ return HOME_BANNERS.filter(b => (!b.kit || familyById(b.kit)) && (!b.until || new Date() < new Date(b.until))); }
@@ -3373,7 +3374,7 @@ function renderHomeBanners(){
   const tr = document.getElementById('hbTrack'), dots = document.getElementById('hbDots'); if(!tr) return;
   if(!renderHomeBanners.hero){ const h = document.getElementById('hbHeroSlide'); renderHomeBanners.hero = h ? h.outerHTML : ''; }
   const imgs = hbList().filter(b => b.img), esc = t => String(t).replace(/"/g, '&quot;');
-  const slide = b => `<div class="hb-slide img" role="link" tabindex="0"${b.bg ? ` style="background:${b.bg}"` : ''} onclick="${b.kit ? `openProduct(${b.kit})` : `showView('shop')`}" aria-label="${esc(b.alt)}"><span class="bg" style="background-image:url('${b.img}')"></span><img src="${b.img}" alt="${esc(b.alt)}"><span class="hb-cta">${b.cta || 'Ver o kit'} →</span></div>`;
+  const slide = b => `<div class="hb-slide img" role="link" tabindex="0"${b.bg ? ` style="background:${b.bg}"` : ''} onclick="${b.kit ? `openProduct(${b.kit})` : b.view === 'about' ? `showView('about'); setTimeout(() => { const e = document.querySelector('.ab-emb'); if(e) e.scrollIntoView({behavior:'smooth', block:'center'}); }, 350)` : `showView('${b.view || 'shop'}')`}" aria-label="${esc(b.alt)}"><span class="bg" style="background-image:url('${b.img}')"></span><img src="${b.img}" alt="${esc(b.alt)}">${b.noCta ? '' : `<span class="hb-cta">${b.cta || 'Ver o kit'} →</span>`}</div>`;
   tr.innerHTML = imgs.filter(b => b.first).map(slide).join('') + renderHomeBanners.hero + imgs.filter(b => !b.first).map(slide).join('');
   const list = [...tr.children];
   dots.innerHTML = list.length > 1 ? list.map((_, i) => `<i class="${i === 0 ? 'on' : ''}" onclick="hbTo(${i})"></i>`).join('') : '';
