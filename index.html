@@ -270,6 +270,27 @@ function gaPurchase(nsu, value, items){
   .opt .px{font-size:11px; font-weight:500; color:#8C80A6;}
   .opt.on .px{color:var(--purple-deep); opacity:.8;}
   .opt:disabled{opacity:.45; cursor:not-allowed; background:#F6F5F8; border-color:#E5E3EA; color:#9A96A3;}
+  /* escolhas dos kits em lista (uma embaixo da outra, com foto e bolinha) */
+  .ol-step{margin:0 0 16px; border:1px solid #ECE6F7; border-radius:16px; overflow:hidden; background:#fff;}
+  .ol-head{display:flex; align-items:center; justify-content:space-between; gap:10px; background:#F6F3FB; padding:12px 14px;}
+  .ol-head b{display:flex; align-items:center; gap:8px; font-size:14.5px; font-weight:700; color:var(--ink);}
+  .ol-head b .n{flex:none; width:20px; height:20px; border-radius:50%; background:#fff; color:var(--purple-deep); font-size:11px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;}
+  .ol-head small{display:block; font-size:12px; color:#8C80A6; font-weight:500; margin:2px 0 0 28px;}
+  .ol-tag{flex:none; font-size:10px; font-weight:800; letter-spacing:.06em; padding:5px 9px; border-radius:7px; background:#E9E4F2; color:#6B5A8A;}
+  .ol-tag.req{background:var(--purple-deep); color:#fff;}
+  .ol-row{display:flex; align-items:center; gap:12px; width:100%; min-height:64px; padding:10px 14px; background:#fff; border:0; border-top:1px solid #F0ECF6; text-align:left; cursor:pointer; font:inherit; color:var(--ink); transition:background .15s;}
+  .ol-row:first-child{border-top:0;}
+  .ol-row:hover{background:#FCFAFF;}
+  .ol-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;}
+  .ol-name{font-size:14px; font-weight:600; line-height:1.3;}
+  .ol-px{font-size:12.5px; color:#8C80A6; font-weight:500;}
+  .ol-row img{flex:none; width:54px; height:54px; object-fit:contain; border-radius:10px; background:#fff;}
+  .ol-radio{flex:none; width:22px; height:22px; border-radius:50%; border:2px solid #D9D2E6; background:#F4F2F8; position:relative; box-sizing:border-box;}
+  .ol-row.on{background:#FAF7FF;}
+  .ol-row.on .ol-name{color:var(--purple-deep);}
+  .ol-row.on .ol-radio{border-color:var(--purple-deep); background:var(--purple-deep);}
+  .ol-row.on .ol-radio::after{content:''; position:absolute; inset:4px; border-radius:50%; background:#fff;}
+  .ol-row:disabled{opacity:.5; cursor:not-allowed; background:#FAFAFB;}
   .search-row{display:flex; gap:10px; margin-bottom:22px; flex-wrap:wrap; align-items:center;}
   .search-input{
     flex:1; min-width:220px; padding:13px 20px; border-radius:999px; border:2px solid var(--lavender);
@@ -916,6 +937,9 @@ function gaPurchase(nsu, value, items){
   /* carrinho: barra de frete grátis */
   .free-nudge{background:linear-gradient(135deg,#FFF6FA,#F6F0FF); border:1px dashed var(--purple-soft); border-radius:14px; padding:10px 12px; font-size:12px; color:var(--ink); margin-bottom:12px;}
   .free-nudge .bar{height:7px; border-radius:99px; background:#EADFF8; margin-top:7px; overflow:hidden;}
+  .announce .rf-short{display:none;}
+  @media (max-width:560px){ .announce .rf-long{display:none;} .announce .rf-short{display:inline;} }
+  .raffle-nudge{background:linear-gradient(135deg,#FFF8E6,#FFF0F6); border-color:#F2B8CF;}
   .free-nudge .bar i{display:block; height:100%; background:linear-gradient(90deg,var(--pink),var(--purple)); border-radius:99px;}
   /* navegação inferior (celular) */
   .wa-float{z-index:190 !important;}
@@ -1158,7 +1182,8 @@ function gaPurchase(nsu, value, items){
 
 <!-- ============ AVISOS ============ -->
 <div class="announce" id="announce">
-  <div class="msg on">🚚 <b>Enviamos para todo o Brasil</b></div>
+  <div class="msg on raffle-msg">🎄 <span><span class="rf-long"><b>Sorteio de Natal:</b> compras a partir de R$ 250 concorrem a uma <b>Capa Kong</b></span><span class="rf-short">Compras de R$ 250+ concorrem à <b>Capa Kong</b></span></span></div>
+  <div class="msg">🚚 <b>Enviamos para todo o Brasil</b></div>
   <div class="msg">🛵 <b>Entrega hoje em SP</b> · pedidos até 15h</div>
   <div class="msg">🎁 <b>R$ 10 OFF na 1ª compra</b> · cupom <b>BIELYY10</b></div>
   <div class="msg">💜 <b>Desconto no Pix</b> em todos os produtos</div>
@@ -1731,6 +1756,7 @@ function gaPurchase(nsu, value, items){
   </div>
   <div class="drawer-body" id="cartBody"></div>
   <div class="drawer-foot" id="cartFoot" style="display:none;">
+    <div id="raffleNudge"></div>
     <div id="promo10Cart"></div>
     <div class="cep-box">
       <label>🎟️ Cupom de desconto</label>
@@ -2499,15 +2525,16 @@ const KIT_DEFS = [
   { id: 9007, emoji: '🚗', name: 'Kit Viagem', color: '#E3EDFF', sizes: ['PP','P','G','GG'],
     tags: ['Viagem','Carro','Praia e piscina'],
     hook: 'Para viajar seguro no carro e se divertir na água: você escolhe o que combina com o porte do seu cão.',
-    why: 'Para o carro, você escolhe: o assento elevado Kong Travel, que deixa o cão pequeno seguro e vendo a paisagem (sem enjoar tanto), ou a capa Kong Travel 2 em 1, que protege o banco traseiro de pelos, unhas e patas molhadas e vira uma rede para o cão não pular para a frente (ideal para os maiores). O colete salva-vidas Outward Hound, com alça de resgate nas costas, garante a diversão na praia ou na piscina com segurança. E você escolhe o petisco natural LUV para a viagem: casco ou focinho, para roer com calma. Escolha o colete pelo peso do seu cão e confira a medida do peito.',
-    how: [ 'Assento elevado: prenda no banco de trás e a guia interna no peitoral do cão, nunca na coleira.', 'Capa 2 em 1: prenda pelas alças nos encostos de cabeça e use o modo rede para o cão não passar para a frente.', 'Meça a parte mais larga do peito do cão para escolher o colete.', 'Na água, comece no raso e nunca deixe o cão sozinho, mesmo de colete.', 'Ofereça o casco ou o focinho com o carro parado ou na chegada, sempre com você por perto.' ],
+    why: 'Para o carro, você escolhe: o assento elevado Kong Travel, que deixa o cão pequeno seguro e vendo a paisagem (sem enjoar tanto), ou a capa Kong Travel 2 em 1, que protege o banco traseiro de pelos, unhas e patas molhadas e vira uma rede para o cão não pular para a frente (ideal para os maiores). O colete salva-vidas Outward Hound, com alça de resgate nas costas, garante a diversão na praia ou na piscina com segurança. E você escolhe o petisco natural LUV para a viagem: casco, focinho ou, para os grandes, vergalho, para roer com calma. Escolha o colete pelo peso do seu cão e confira a medida do peito.',
+    how: [ 'Assento elevado: prenda no banco de trás e a guia interna no peitoral do cão, nunca na coleira.', 'Capa 2 em 1: prenda pelas alças nos encostos de cabeça e use o modo rede para o cão não passar para a frente.', 'Meça a parte mais larga do peito do cão para escolher o colete.', 'Na água, comece no raso e nunca deixe o cão sozinho, mesmo de colete.', 'Ofereça o petisco (casco, focinho ou vergalho) com o carro parado ou na chegada, sempre com você por perto.' ],
     // PICK0 = assento elevado ou capa de carro (o assento só aparece para os portes pequenos); PICK1 = petisco LUV
     picks: [ { label: 'Escolha para o carro', ids: [41,1314] },
-             { label: 'Escolha o petisco LUV', ids: [25,27,70,66] } ],
-    names: { 41:'Assento Elevado', 1314:'Capa de Carro 2 em 1', 25:'Casco Recheado Frango', 27:'Casco Bovino P', 70:'Casco Bovino G', 66:'Focinho' },
-    variants: [ { label: 'XS · até 7 kg · colete vermelho', items: [['PICK0',1],[46,1],['PICK1',1]] },
-                { label: 'P · 7 a 14 kg · colete laranja', items: [['PICK0',1],[48,1],['PICK1',1]] },
-                { label: 'P · 7 a 14 kg · colete rosa', items: [['PICK0',1],[49,1],['PICK1',1]] },
+             { label: 'Escolha o petisco LUV', ids: [25,27,70,66,30] } ],
+    names: { 41:'Assento Elevado', 1314:'Capa de Carro 2 em 1', 25:'Casco Recheado Frango', 27:'Casco Bovino P', 70:'Casco Bovino G', 66:'Focinho', 30:'Vergalho' },
+    // o vergalho (30) é só para porte grande: aparece só nos tamanhos G e XG
+    variants: [ { label: 'XS · até 7 kg · colete vermelho', exclude: [30], items: [['PICK0',1],[46,1],['PICK1',1]] },
+                { label: 'P · 7 a 14 kg · colete laranja', exclude: [30], items: [['PICK0',1],[48,1],['PICK1',1]] },
+                { label: 'P · 7 a 14 kg · colete rosa', exclude: [30], items: [['PICK0',1],[49,1],['PICK1',1]] },
                 { label: 'G · 25 a 39 kg · colete rosa', exclude: [41], items: [['PICK0',1],[47,1],['PICK1',1]] },
                 { label: 'XG · 39 a 45 kg · colete verde', exclude: [41], items: [['PICK0',1],[51,1],['PICK1',1]] } ] },
   { id: 9003, emoji: '🐱', name: 'Kit Gatinho Feliz', color: '#F3ECFF', sizes: [],
@@ -2785,11 +2812,20 @@ function vestSizeOf(f, vIdx){
   if(/small|\bp\b/.test(l)) return 'P';
   return null;
 }
+// Tamanhos que temos: olha o estoque de verdade de cada colete (nos kits, só os coletes que o kit oferece).
+const VEST_IDS = { 46:'XS', 48:'P', 49:'P', 47:'G', 51:'XG' };
+function vestAvail(f){
+  if(f.id === 1125) return ['P','G','XG'];
+  const ok = id => { const v = familyById(id); return !!v && !v.soon && (v.stock == null || v.stock > 0); };
+  let ids = Object.keys(VEST_IDS).map(Number);
+  if((f.variants||[]).some(v => v.items)) ids = [...new Set(f.variants.flatMap(v => (v.items||[]).map(it => it[0])).filter(id => id in VEST_IDS))];
+  return [...new Set(ids.filter(ok).map(id => VEST_IDS[id]))];
+}
 function sizeChartHTML(f, vIdx){
   if(!(f.id in VEST_PRODUCTS)) return '';
   const cur = vestSizeOf(f, vIdx);
   const n = v => String(v).replace('.',',');
-  const avail = f.id in {1125:1} ? ['P','G','XG'] : f.id===9002 ? ['G','XG'] : ['XS','P','G','XG'];
+  const avail = vestAvail(f);
   return `<details class="sc-box" open>
     <summary>📏 Tabela de medidas do colete ${cur?`<span>Este é o tamanho <b>${cur}</b></span>`:''}</summary>
     <table class="sc-table"><thead><tr><th>Tamanho</th><th>Peito (circunferência)</th><th>Peso do cão</th></tr></thead><tbody>
@@ -3282,19 +3318,22 @@ function abReveal(){
    Banner de kit que não existe mais some sozinho.
 ===================================================== */
 // O 1º banner é sempre o "Diversão que encanta" (texto + foto, no próprio HTML). Os de baixo vêm depois dele.
+// first:true = aparece ANTES do "Diversão que encanta". until = some sozinho a partir dessa data.
 const HOME_BANNERS = [
+  { img:'banner-sorteio.jpg', first:true, until:'2026-12-19T00:00:00-03:00', cta:'Ver produtos', alt:'Sorteio de Natal: compre a partir de R$ 250 em produtos até 18/12 e concorra a uma Capa e Rede Kong Travel 2 em 1. Sorteio em 19/12' },
   { img:'banner-virada.jpg', kit:9013, alt:'Kit Virada Tranquila: ajude seu pet a se sentir mais calmo na virada de ano' },
   { img:'banner-pelos.jpg', kit:9014, alt:'Kit Cuidados com os Pelos: Pet Head e escovas Bass para pelos limpos, macios e cheirosos' },
   { img:'banner-praia-2.jpg', kit:9002, alt:'Kit Praia e Piscina: Samoieda com colete salva-vidas Outward Hound, bolas Chuckit! e Kong FlexBall' },
   { img:'banner-filhote.jpg', kit:9001, alt:'Kit Boas-Vindas Filhote: Kong Puppy, bolinhas, Rewards Ball e patê natural' }
 ];
 let HB_IDX = 0;
-function hbList(){ return HOME_BANNERS.filter(b => !b.kit || familyById(b.kit)); }
+function hbList(){ return HOME_BANNERS.filter(b => (!b.kit || familyById(b.kit)) && (!b.until || new Date() < new Date(b.until))); }
 function renderHomeBanners(){
   const tr = document.getElementById('hbTrack'), dots = document.getElementById('hbDots'); if(!tr) return;
   if(!renderHomeBanners.hero){ const h = document.getElementById('hbHeroSlide'); renderHomeBanners.hero = h ? h.outerHTML : ''; }
   const imgs = hbList().filter(b => b.img), esc = t => String(t).replace(/"/g, '&quot;');
-  tr.innerHTML = renderHomeBanners.hero + imgs.map(b => `<div class="hb-slide img" role="link" tabindex="0"${b.bg ? ` style="background:${b.bg}"` : ''} onclick="${b.kit ? `openProduct(${b.kit})` : `showView('shop')`}" aria-label="${esc(b.alt)}"><span class="bg" style="background-image:url('${b.img}')"></span><img src="${b.img}" alt="${esc(b.alt)}"><span class="hb-cta">${b.cta || 'Ver o kit'} →</span></div>`).join('');
+  const slide = b => `<div class="hb-slide img" role="link" tabindex="0"${b.bg ? ` style="background:${b.bg}"` : ''} onclick="${b.kit ? `openProduct(${b.kit})` : `showView('shop')`}" aria-label="${esc(b.alt)}"><span class="bg" style="background-image:url('${b.img}')"></span><img src="${b.img}" alt="${esc(b.alt)}"><span class="hb-cta">${b.cta || 'Ver o kit'} →</span></div>`;
+  tr.innerHTML = imgs.filter(b => b.first).map(slide).join('') + renderHomeBanners.hero + imgs.filter(b => !b.first).map(slide).join('');
   const list = [...tr.children];
   dots.innerHTML = list.length > 1 ? list.map((_, i) => `<i class="${i === 0 ? 'on' : ''}" onclick="hbTo(${i})"></i>`).join('') : '';
   document.querySelectorAll('.hb-arrow').forEach(a => a.style.display = list.length > 1 ? '' : 'none');
@@ -3874,6 +3913,7 @@ function renderCart(){
   }
   renderShipOptions();
   renderFreeNudge(lines);
+  renderRaffleNudge(lines);
   renderPromo10();
   if(lines.length===0){
     body.innerHTML = `<div class="empty-cart">
@@ -4028,6 +4068,20 @@ function renderShipOptions(){
     </div>`;
   }).join('') + `<div class="ship-note">${SHIP_OPTIONS.some(o=>o.local && !o.building) ? '🛵 Entrega por motoboy direto da nossa loja no Ipiranga. ' : (local.reason === 'fora-da-area' ? '🛵 A entrega no mesmo dia atende até ' + (local.zoneMaxKm || 15) + ' km da loja (Ipiranga, SP). ' : '')}Correios via SuperFrete.</div>`;
   if(resultBox.innerHTML !== html) resultBox.innerHTML = html;
+}
+/* ---------- Sorteio de Natal: Capa e Rede Kong Travel 2 em 1 ----------
+   Compras a partir de R$ 250 em produtos (preço de vitrine, já com o cupom; a BOX não conta) até 18/12.
+   Sorteio em 19/12. Depois do fim, o aviso some sozinho do topo e do carrinho. */
+const RAFFLE = { min: 250, ends: new Date('2026-12-19T00:00:00-03:00') };
+function raffleOn(){ return new Date() < RAFFLE.ends; }
+function renderRaffleNudge(lines){
+  const box = document.getElementById('raffleNudge'); if(!box) return;
+  if(!raffleOn() || !lines.length){ box.innerHTML=''; return; }
+  const base = freeShipBase(), falta = RAFFLE.min - base;
+  const pct = Math.min(100, Math.round(base/RAFFLE.min*100));
+  box.innerHTML = `<div class="free-nudge raffle-nudge">${falta>0
+    ? `🎄 Faltam <b>${fmt(falta)}</b> em produtos para concorrer à <b>Capa e Rede Kong Travel 2 em 1</b> no Sorteio de Natal`
+    : `🎉 Esta compra concorre à <b>Capa e Rede Kong Travel 2 em 1</b>! Sorteio em 19/12 💜`}<div class="bar"><i style="width:${pct}%"></i></div></div>`;
 }
 function renderFreeNudge(lines){
   const box = document.getElementById('freeNudge'); if(!box) return;
@@ -4302,24 +4356,44 @@ function kitMultiFind(f, cur, i, opt){
   // o produto já estava escolhido em outra fileira: troca lá para "não" (adicional) ou outra opção
   return f.variants.findIndex(v => v.size === cur.size && v.sel && v.sel.every((x, j) => j === i ? x === opt : (cur.sel[j] === opt ? x !== opt && (x == null || !f.def.picks[j].optional) : x === cur.sel[j])));
 }
+// uma escolha em lista: cabeçalho (título, "Escolha 1 opção", OBRIGATÓRIO/OPCIONAL) e uma linha por opção
+function optListHTML(n, title, req, rows){
+  const head = `<div class="ol-head"><div><b>${n ? `<span class="n">${n}</span>` : ''}${title}</b><small>Escolha 1 opção</small></div><span class="ol-tag${req ? ' req' : ''}">${req ? 'OBRIGATÓRIO' : 'OPCIONAL'}</span></div>`;
+  return `<div class="ol-step">${head}<div class="ol-list">${rows.map(r => `<button type="button" class="ol-row${r.on ? ' on' : ''}" ${r.ok ? `onclick="${r.onclick}"` : 'disabled'} aria-pressed="${r.on ? 'true' : 'false'}"><span class="ol-txt"><span class="ol-name">${r.name}</span>${r.ok ? (r.px ? `<span class="ol-px">${r.px}</span>` : '') : '<span class="ol-px">Esgotado</span>'}</span>${r.img ? `<img src="${r.img}" alt="" loading="lazy">` : ''}<span class="ol-radio"></span></button>`).join('')}</div></div>`;
+}
+function optImg(id){ const p = id != null && catFind(id); return p && p.photo && PRODUCT_IMAGES[p.photo] ? PRODUCT_IMAGES[p.photo] : ''; }
+function optDelta(v, cur){
+  if(!v || v === cur) return '';
+  const d = Math.round((v.pix - cur.pix) * 100) / 100;
+  return d > 0 ? `+ ${fmt(d)} no Pix` : d < 0 ? `− ${fmt(-d)} no Pix` : 'Mesmo preço';
+}
+// foto de cada tamanho: o item que muda de um tamanho para o outro (ex.: o colete)
+function sizeImg(f, sz){
+  const ids = s => { const v = f.variants.find(x => x.size === s); return v ? (v.items || []).map(it => it[0]).filter(id => typeof id === 'number') : []; };
+  const sizes = [...new Set(f.variants.map(v => v.size))], mine = ids(sz);
+  const others = sizes.filter(x => x !== sz).map(ids);
+  const own = mine.find(id => others.every(o => !o.includes(id)) && optImg(id));
+  return own ? optImg(own) : '';
+}
 function kitMultiPickHTML(f){
   const cur = f.variants[modalVariantIdx] || f.variants[0];
-  const lab = t => { const m = String(t).match(/^(\d+)\.\s*(.*)$/); return `<div class="opt-lab">${m ? `<span class="n">${m[1]}</span>${m[2]}` : t}</div>`; };
-  const chip = (label, active, ok, onclick) => `<button class="opt${active ? ' on' : ''}" ${ok ? `onclick="${onclick}"` : 'disabled'}>${label}</button>`;
   const sizes = [...new Set(f.variants.map(v => v.size))];
-  const sizeRow = sizes.length < 2 ? '' : `<div class="opt-step">${lab('1. Escolha o tamanho:')}<div class="opt-row">${sizes.map(sz =>
-    chip(abSafe(sz), sz === cur.size, f.variants.some(v => v.size === sz && v.available !== false), `kitMultiSize(${JSON.stringify(sz).replace(/"/g,'&quot;')})`)).join('')}</div></div>`;
+  const sizeRow = sizes.length < 2 ? '' : optListHTML(1, 'Escolha o tamanho', true, sizes.map(sz => ({
+    name: abSafe(sz), img: sizeImg(f, sz), on: sz === cur.size,
+    ok: f.variants.some(v => v.size === sz && v.available !== false),
+    onclick: `kitMultiSize(${JSON.stringify(sz).replace(/"/g,'&quot;')})` })));
   const n0 = sizes.length < 2 ? 1 : 2;
   return sizeRow + f.def.picks.map((pk, i) => {
     let opts = [...(pk.optional ? [null] : []), ...pk.ids.filter(id => catFind(id))];
     if(pk.optional) opts = opts.filter(o => o == null || !cur.sel.some((x, j) => j !== i && x === o)); // não oferece de novo o que já está no kit
-    const row = opts.map(opt => {
+    const rows = opts.map(opt => {
       const k = kitMultiFind(f, cur, i, opt), v = f.variants[k];
-      const name = opt == null ? (pk.none || 'Não') : kitShortName(f.def, catFind(opt));
-      const extra = (opt != null && pk.optional && v) ? ` <span class="px">+${fmt(Math.max(0, v.pix - (f.variants[kitMultiFind(f, cur, i, null)] || cur).pix))}</span>` : '';
-      return chip(name + extra, cur.sel[i] === opt, k >= 0 && v.available !== false, `kitMultiPick(${i}, ${opt == null ? 'null' : opt})`);
-    }).join('');
-    return `<div class="opt-step">${lab((i + n0) + '. ' + pk.label + (/[?:]$/.test(pk.label) ? '' : ':'))}<div class="opt-row">${row}</div></div>`;
+      if(k < 0 && opt != null && (cur.size && f.variants.every(x => x.size !== cur.size || !x.sel || x.sel[i] !== opt))) return null; // opção que não existe neste tamanho
+      return { name: opt == null ? (pk.none || 'Não') : abSafe(kitShortName(f.def, catFind(opt))), img: optImg(opt),
+        px: cur.sel[i] === opt ? '' : optDelta(v, cur), on: cur.sel[i] === opt,
+        ok: k >= 0 && v.available !== false, onclick: `kitMultiPick(${i}, ${opt == null ? 'null' : opt})` };
+    }).filter(Boolean);
+    return optListHTML(i + n0, pk.label.replace(/[?:]\s*$/, ''), !pk.optional, rows);
   }).join('');
 }
 function abSafe(t){ return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -4346,11 +4420,13 @@ function kitPickHTML(f){
   const sizes = [...new Set(f.variants.map(v => v.size))];
   const chip = (label, active, ok, onclick) => `<button class="opt${active ? ' on' : ''}" ${ok ? `onclick="${onclick}"` : 'disabled'}>${label}${ok ? '' : ' <span class="px">(indisponível)</span>'}</button>`;
   const lab = t => { const m = String(t).match(/^(\d+)\.\s*(.*)$/); return `<div class="opt-lab">${m ? `<span class="n">${m[1]}</span>${m[2]}` : t}</div>`; };
-  const sizeRow = sizes.map(sz => chip(sz, sz === cur.size, f.variants.some(v => v.size === sz && v.available !== false), `kitPick('size', ${JSON.stringify(sz).replace(/"/g,'&quot;')})`)).join('');
-  const pickRow = f.variants.filter(v => v.size === cur.size).map(v => chip(v.pickName + ` <span class="px">${fmt(v.pix)} Pix</span>`, v === cur, v.available !== false, `kitPick('pick', ${v.pickId})`)).join('');
-  if(sizes.length < 2) return `<div class="opt-step">${lab(f.def.pick.label + ':')}<div class="opt-row">${pickRow}</div></div>`; // só um tamanho: pergunta só o item
-  return `<div class="opt-step">${lab('1. Escolha o tamanho:')}<div class="opt-row">${sizeRow}</div></div>
-    <div class="opt-step">${lab('2. ' + f.def.pick.label + ':')}<div class="opt-row">${pickRow}</div></div>`;
+  const sizeList = optListHTML(1, 'Escolha o tamanho', true, sizes.map(sz => ({ name: abSafe(sz), on: sz === cur.size,
+    ok: f.variants.some(v => v.size === sz && v.available !== false), onclick: `kitPick('size', ${JSON.stringify(sz).replace(/"/g,'&quot;')})` })));
+  const pickRows = f.variants.filter(v => v.size === cur.size).map(v => ({ name: abSafe(v.pickName), img: optImg(v.pickId),
+    px: v === cur ? '' : optDelta(v, cur), on: v === cur, ok: v.available !== false, onclick: `kitPick('pick', ${v.pickId})` }));
+  const label = f.def.pick.label.replace(/[?:]\s*$/, '');
+  if(sizes.length < 2) return optListHTML(0, label, true, pickRows); // só um tamanho: pergunta só o item
+  return sizeList + optListHTML(2, label, true, pickRows);
 }
 function kitPick(kind, val){
   const f = familyById(modalFamilyId); if(!f) return;
@@ -5505,6 +5581,7 @@ catClampCart();
 updateCartCount();
 updateAccountUI();
 (function rotateAnnounce(){
+  if(!raffleOn()){ const r = document.querySelector('#announce .raffle-msg'); if(r){ r.remove(); const f = document.querySelector('#announce .msg'); if(f) f.classList.add('on'); } }
   const msgs = document.querySelectorAll('#announce .msg'); if(msgs.length < 2) return;
   let i = 0;
   setInterval(()=>{ msgs[i].classList.remove('on'); i = (i+1) % msgs.length; msgs[i].classList.add('on'); }, 4200);
