@@ -311,6 +311,8 @@ function gaPurchase(nsu, value, items){
     overflow:hidden;
   }
   .card-media img{width:100%; height:100%; object-fit:cover;}
+  .card-media img.pkshot{object-fit:contain !important; padding:13% 9% 6%; box-sizing:border-box; background:#fff;}
+  .card-media.pkshot-bg{background:#fff !important;}
   .card-media .icon-wrap{width:78px; height:78px; border-radius:50%; background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center; backdrop-filter:blur(2px);}
   .card-media svg{width:38px; height:38px;}
   .card-media .paw-print{position:absolute; opacity:.35;}
@@ -2487,11 +2489,27 @@ function renderBrandWall(){
 function iconSVG(icon,color){
   return `<div class="icon-wrap"><div style="color:${color}; width:100%; height:100%; display:flex; align-items:center; justify-content:center;">${ICONS[icon]}</div></div>`;
 }
+/* Foto de embalagem com fundo branco: mostra o produto inteiro, com margem, para os selos não cobrirem
+   (fotos com fundo colorido ou de ambiente continuam ocupando o quadro todo). */
+function cardFit(img){
+  try {
+    if(img.dataset.fit) return; img.dataset.fit = '1';
+    const w = 48, h = Math.max(8, Math.round(48 * img.naturalHeight / Math.max(1, img.naturalWidth)));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data; let light = 0, n = 0;
+    const px = (i, j) => { const k = (j * w + i) * 4; n++; if(d[k] > 232 && d[k+1] > 232 && d[k+2] > 232) light++; };
+    for(let i = 0; i < w; i++){ px(i, 0); px(i, h - 1); }
+    for(let j = 0; j < h; j++){ px(0, j); px(w - 1, j); }
+    const tall = img.naturalHeight > img.naturalWidth * 1.12;
+    if(light / n > 0.55 || tall){ img.classList.add('pkshot'); if(img.parentNode) img.parentNode.classList.add('pkshot-bg'); }
+  } catch(e){}
+}
 function mediaContent(f){
   if(f.kit) return kitCollage(f);
   if(f.photo && PRODUCT_IMAGES[f.photo]){
     const fitMode = /guia/i.test(f.name) ? 'contain' : 'cover';
-    return `<img src="${PRODUCT_IMAGES[f.photo]}" alt="${f.name}" style="width:100%;height:100%;object-fit:${fitMode};">`;
+    return `<img src="${PRODUCT_IMAGES[f.photo]}" alt="${f.name}" style="width:100%;height:100%;object-fit:${fitMode};" onload="cardFit(this)">`;
   }
   return iconSVG(f.icon,f.iconColor);
 }
@@ -4269,17 +4287,7 @@ function renderModalBody(){
     <div class="modal-info">
       <div id="modalPriceBox">${renderModalPrice(f, modalVariantIdx)}</div>
       <div id="sizeChartBox">${sizeChartHTML(f, modalVariantIdx)}</div>
-      ${f.kit && f.def && (f.def.pick || f.def.picks) ? kitPickHTML(f) : multi ? `<div style="margin-bottom:16px;">
-        <label style="font-size:12.5px; font-weight:700; color:var(--purple-deep); display:block; margin-bottom:8px;">${f.colors ? ('Escolha ' + (f.colorWord || 'a cor') + ':') : 'Escolha o tamanho:'}</label>
-        <div id="sizeRow" style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${f.variants.map((v,i)=>{
-            const unavailable = v.available===false;
-            const activeStyle = i===modalVariantIdx ? 'background:var(--purple-deep);border-color:var(--purple-deep);color:#fff;' : '';
-            const disabledStyle = unavailable ? 'opacity:0.45; text-decoration:line-through; cursor:not-allowed; background:#f2f2f2; border-color:#ddd; color:#999;' : '';
-            return `<button class="chip size-pill" data-idx="${i}" style="padding:8px 14px; font-size:12.5px; ${activeStyle}${disabledStyle}" ${unavailable?'disabled title="Indisponível no momento"':''} onclick="${unavailable?'':`selectModalVariant(${i})`}">${v.label}${unavailable?' <span style=\"font-size:9.5px;\">(indisponível)</span>':''}</button>`;
-          }).join('')}
-        </div>
-      </div>` : ''}
+      ${f.kit && f.def && (f.def.pick || f.def.picks) ? kitPickHTML(f) : multi ? variantListHTML(f) : ''}
       ${f.preorder ? `<a class="btn btn-wa" href="${interestLink(f, modalVariantIdx)}" target="_blank" rel="noopener" id="interestBtn">${WA_SVG} Tenho interesse — falar no WhatsApp</a>
       <p style="font-size:12px; color:var(--ink-soft); text-align:center; margin:8px 0 4px;">Você fala direto com a Bielyy, confirma valor e prazo e finaliza por lá 💜</p>` : `
       <div class="modal-qty">
@@ -4359,7 +4367,22 @@ function kitMultiFind(f, cur, i, opt){
 // uma escolha em lista: cabeçalho (título, "Escolha 1 opção", OBRIGATÓRIO/OPCIONAL) e uma linha por opção
 function optListHTML(n, title, req, rows){
   const head = `<div class="ol-head"><div><b>${n ? `<span class="n">${n}</span>` : ''}${title}</b><small>Escolha 1 opção</small></div><span class="ol-tag${req ? ' req' : ''}">${req ? 'OBRIGATÓRIO' : 'OPCIONAL'}</span></div>`;
-  return `<div class="ol-step">${head}<div class="ol-list">${rows.map(r => `<button type="button" class="ol-row${r.on ? ' on' : ''}" ${r.ok ? `onclick="${r.onclick}"` : 'disabled'} aria-pressed="${r.on ? 'true' : 'false'}"><span class="ol-txt"><span class="ol-name">${r.name}</span>${r.ok ? (r.px ? `<span class="ol-px">${r.px}</span>` : '') : '<span class="ol-px">Esgotado</span>'}</span>${r.img ? `<img src="${r.img}" alt="" loading="lazy">` : ''}<span class="ol-radio"></span></button>`).join('')}</div></div>`;
+  return `<div class="ol-step">${head}<div class="ol-list">${rows.map(r => `<button type="button" class="ol-row${r.on ? ' on' : ''}"${r.idx != null ? ` data-idx="${r.idx}"` : ''} ${r.ok ? `onclick="${r.onclick}"` : 'disabled'} aria-pressed="${r.on ? 'true' : 'false'}"><span class="ol-txt"><span class="ol-name">${r.name}</span>${r.ok ? (r.px ? `<span class="ol-px">${r.px}</span>` : '') : '<span class="ol-px">Esgotado</span>'}</span>${r.img ? `<img src="${r.img}" alt="" loading="lazy">` : ''}<span class="ol-radio"></span></button>`).join('')}</div></div>`;
+}
+// escolha de tamanho/cor dos produtos avulsos e dos kits sem escolhas extras, no mesmo formato de lista
+function variantListHTML(f){
+  const title = f.colors ? ('Escolha ' + (f.colorWord || 'a cor')) : 'Escolha o tamanho';
+  const pics = productPhotos(f);
+  const pixes = [...new Set(f.variants.map(v => v.pix))];
+  const kitIds = v => (v.comps || []).map(c => c.f && c.f.id).filter(x => x != null);
+  return optListHTML(0, title, true, f.variants.map((v, i) => {
+    let img = '';
+    if(v.photoIdx != null && pics[v.photoIdx]) img = PRODUCT_IMAGES[pics[v.photoIdx]];
+    else if(f.kit){ const mine = kitIds(v), others = f.variants.filter(x => x !== v).map(kitIds);
+      const own = mine.find(id => others.every(o => !o.includes(id)) && optImg(id)); if(own) img = optImg(own); }
+    return { idx: i, name: abSafe(v.label), img, on: i === modalVariantIdx, ok: v.available !== false,
+      px: pixes.length > 1 ? `${fmt(v.pix)} no Pix` : '', onclick: `selectModalVariant(${i})` };
+  }));
 }
 function optImg(id){ const p = id != null && catFind(id); return p && p.photo && PRODUCT_IMAGES[p.photo] ? PRODUCT_IMAGES[p.photo] : ''; }
 function optDelta(v, cur){
@@ -4446,6 +4469,7 @@ function selectModalVariant(i){
     if(vv && vv.photoIdx != null && productPhotos(ff)[vv.photoIdx]){ PP_PHOTO = vv.photoIdx; modalQty = 1; renderModalBody(); return; } }
   modalQty = 1; { const q = document.getElementById('modalQtyVal'); if(q) q.textContent = 1; }
   { const ff = familyById(modalFamilyId); const ib = document.getElementById('interestBtn'); if(ff && ff.preorder && ib) ib.href = interestLink(ff, i); }
+  document.querySelectorAll('.ol-row[data-idx]').forEach(el => { const on = Number(el.dataset.idx) === i; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   document.querySelectorAll('.size-pill').forEach(el=>{
     const active = Number(el.dataset.idx)===i;
     el.style.background = active ? 'var(--purple-deep)' : '';
