@@ -4761,6 +4761,7 @@ function finalizeOrderNow(){
   const city = document.getElementById('ckCity').value || '';
   const cepCk = (document.getElementById('ckCep').value || '').replace(/\D/g,'');
   const address = `${street}, ${number}${neighborhood ? ' - '+neighborhood : ''}`;
+  try { const u = getLoggedInUser(); if(u && street && number){ u.address = { cep: cepCk, street, number, complement, neighborhood, city }; setLoggedInUser(u); } } catch(e){}
   if(!phone || !street || !number || !city || cepCk.length !== 8){
     pulseToast('Preenche seu WhatsApp, CEP, rua, número e cidade antes de continuar 🐾');
     return;
@@ -5083,7 +5084,7 @@ function doResetPassword(){
         btn.disabled = false; btn.textContent = 'Salvar senha nova'; return;
       }
       delete body.dataset.resetToken;
-      setLoggedInUser({ name: j.user.name, email: j.user.email, phone: j.user.phone || '', token: j.token });
+      setLoggedInUser({ name: j.user.name, email: j.user.email, phone: j.user.phone || '', address: j.user.address || null, token: j.token });
       updateAccountUI(); prefillCheckout();
       pulseToast('Senha nova salva! Você já está na sua conta 💜');
       renderAccount();
@@ -5111,7 +5112,7 @@ function doAuth(mode){
     .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
       if(!ok || !j.token){ throw new Error(j.error || 'Não deu certo. Tente de novo.'); }
-      setLoggedInUser({ name: j.user.name, email: j.user.email, phone: j.user.phone || '', token: j.token });
+      setLoggedInUser({ name: j.user.name, email: j.user.email, phone: j.user.phone || '', address: j.user.address || null, token: j.token });
       updateAccountUI();
       prefillCheckout();
       pulseToast(mode === 'signup' ? `Conta criada! Use o cupom ${PROMO10} e ganhe R$ 10 OFF 🎉` : `Oi, ${j.user.name.split(' ')[0]}! 💜`);
@@ -5355,6 +5356,13 @@ function prefillCheckout(){
   if(!user) return;
   const fill = (id, v) => { const el = document.getElementById(id); if(el && !el.value && v) el.value = v; };
   fill('ckName', user.name); fill('ckPhone', user.phone);
+  // endereço salvo na conta (da última compra ou cadastrado pela loja)
+  const a = user.address;
+  const addrEmpty = ['ckCep','ckStreet','ckNumber','ckNeighborhood','ckCity','ckComplement'].every(id => { const el = document.getElementById(id); return !el || !el.value; });
+  if(a && a.street && addrEmpty){
+    fill('ckCep', a.cep ? String(a.cep).replace(/\D/g,'').replace(/^(\d{5})(\d{3})$/,'$1-$2') : '');
+    fill('ckStreet', a.street); fill('ckNumber', a.number); fill('ckNeighborhood', a.neighborhood); fill('ckCity', a.city); fill('ckComplement', a.complement);
+  }
   const em = document.getElementById('ckEmail'); if(em) em.value = user.email;
   const cp = document.getElementById('ckCpf'); if(cp && !cp.value && user.cpf){ cp.value = user.cpf; maskCpf(cp); }
 }

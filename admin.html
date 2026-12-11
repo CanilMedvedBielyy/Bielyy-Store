@@ -170,6 +170,36 @@
   .dl-zones input{width:100px; padding:7px 9px; border-radius:10px; border:1.5px solid var(--line);}
   .dl-zones td{vertical-align:middle;}
   .dl-ok{color:var(--green); font-weight:700;} .dl-bad{color:#C24E7A; font-weight:700;}
+
+  /* registrar venda (WhatsApp / presencial) */
+  .nv-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .nv-grid .full{grid-column:1/-1;}
+  .nv-grid label{font-size:12px; color:var(--ink-soft); font-weight:600;}
+  .nv-grid .field{margin-top:3px;}
+  .nv-sug{background:#fff; border:1.5px solid var(--line); border-radius:12px; margin-top:4px; max-height:260px; overflow-y:auto;}
+  .nv-sug button{display:flex; gap:10px; align-items:center; width:100%; text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px;}
+  .nv-sug button:last-child{border-bottom:none;}
+  .nv-sug button:hover{background:var(--lavender);}
+  .nv-sug img,.nv-line img{width:40px; height:40px; border-radius:10px; object-fit:contain; background:#fff; border:1px solid var(--line); flex:none;}
+  .nv-sug .s{font-size:11.5px; color:var(--ink-soft);}
+  .nv-line{display:grid; grid-template-columns:40px 1fr auto; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); align-items:start;}
+  .nv-line:last-child{border-bottom:none;}
+  .nv-line .nm{font-weight:700; font-size:13.5px; line-height:1.3;}
+  .nv-line select{margin-top:5px; padding:7px 9px; border-radius:9px; border:1.5px solid var(--line); width:100%; font-size:12.5px; background:#fff;}
+  .nv-line .row{display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap; font-size:12.5px;}
+  .nv-line .row input{width:92px; padding:6px 8px; border-radius:9px; border:1.5px solid var(--line);}
+  .nv-qty{display:inline-flex; align-items:center; border:1.5px solid var(--line); border-radius:999px; overflow:hidden; background:#fff;}
+  .nv-qty button{width:28px; height:28px; font-weight:700; color:var(--purple-deep);}
+  .nv-qty span{min-width:24px; text-align:center; font-weight:700;}
+  .nv-warn{color:var(--red); font-size:11.5px; font-weight:600; margin-top:4px;}
+  .nv-ok{color:var(--green); font-size:11.5px; margin-top:4px;}
+  .nv-x{color:var(--ink-soft); font-size:18px; padding:0 4px;}
+  .nv-seg{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;}
+  .nv-seg button{padding:7px 12px; border-radius:999px; border:1.5px solid var(--line); background:#fff; font-size:12.5px; font-weight:600; color:var(--ink-soft);}
+  .nv-seg button.on{background:var(--purple-deep); border-color:var(--purple-deep); color:#fff;}
+  .nv-check{display:flex; gap:8px; align-items:flex-start; font-size:13px; margin-top:8px;}
+  .nv-check input{margin-top:3px; accent-color:var(--purple-deep);}
+  @media (max-width:560px){ .nv-grid{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
@@ -197,6 +227,7 @@
     <div class="tabs">
       <button class="tab on" data-tab="orders" onclick="setTab('orders')">📦 Pedidos <span class="badge hide" id="newBadge"></span></button>
       <button class="tab" data-tab="customers" onclick="setTab('customers')">👥 Clientes</button>
+      <button class="tab" data-tab="fin" onclick="setTab('fin')">💰 Financeiro</button>
       <button class="tab" data-tab="products" onclick="setTab('products')">🏷️ Produtos e estoque</button>
       <button class="tab" data-tab="reviews" onclick="setTab('reviews')">⭐ Avaliações</button>
       <button class="tab" data-tab="delivery" onclick="setTab('delivery')">🛵 Entrega hoje</button>
@@ -218,6 +249,7 @@
         </select>
         <select id="couponF" onchange="renderOrders()"><option value="all">Todos os cupons</option></select>
         <button class="ghost" onclick="exportOrdersCSV()">⬇ Exportar CSV</button>
+        <button class="btn" onclick="nvOpen()">➕ Registrar venda</button>
       </div>
       <div class="chips" id="statusChips"></div>
       <div id="ordersList"></div>
@@ -227,10 +259,20 @@
     <section id="tab-customers" class="hide">
       <div class="toolbar">
         <input type="search" id="cq" placeholder="Buscar cliente por nome, telefone, e-mail ou cidade" oninput="renderCustomers()">
+        <select id="csort" onchange="renderCustomers()">
+          <option value="gasto">💰 Quem mais gastou</option>
+          <option value="pedidos">🛍 Mais compras</option>
+          <option value="recente">🕐 Compra mais recente</option>
+          <option value="nome">🔤 Nome (A–Z)</option>
+        </select>
         <button class="ghost" onclick="exportCustomersCSV()">⬇ Exportar CSV</button>
       </div>
+      <div class="stats" id="cStats"></div>
       <div id="customersList"></div>
     </section>
+
+    <!-- FINANCEIRO -->
+    <section id="tab-fin" class="hide"><div id="finBox"></div></section>
 
     <!-- PRODUTOS E ESTOQUE -->
     <section id="tab-products" class="hide">
@@ -405,7 +447,7 @@ function copy(text, okMsg){
   else fallback();
   function fallback(){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); done();}catch(e){toast('Não consegui copiar');} ta.remove(); }
 }
-function reviewUrl(o){ return location.origin + '/?avaliar=' + encodeURIComponent(o.order_nsu); }
+function reviewUrl(o){ return location.origin + '/?avaliar=' + encodeURIComponent(typeof o === 'string' ? o : o.order_nsu); }
 function reviewMsg(o, c){
   const first = String((c && c.name) || '').trim().split(' ')[0];
   return `Olá${first ? ', ' + first : ''}! Tudo bem? Aqui é a equipe da *Bielyy Store*.\nSeu pedido #${o.order_nsu} já chegou? Esperamos que seu pet esteja aproveitando! 💜\n\nSua opinião é muito importante para nós e ajuda outros tutores na escolha. Avaliar leva só 1 minuto:\n${reviewUrl(o)}\n\n*Equipe Bielyy Store* 🐾`;
@@ -489,7 +531,10 @@ function addrText(o){
   const x=addrLines(o);
   return [o._cust.name, o._cust.cpf ? 'CPF: ' + fmtCpf(o._cust.cpf) : '', x.l1, x.l2, x.l3, x.l4].filter(Boolean).join('\n');
 }
+const NV_PAY = { pix:'Pix', cartao:'Cartão', dinheiro:'Dinheiro', link:'Link de pagamento', outro:'Outro' };
+const NV_CH = { whatsapp:'WhatsApp', instagram:'Instagram', presencial:'Presencial', outro:'Outro' };
 function payLabel(o){
+  if(o.source==='painel') return '✍️ Venda registrada por você · ' + (NV_CH[o.channel]||'WhatsApp') + ' · ' + (NV_PAY[o.paymentDetail]||'—');
   if(o._pm==='credito') return '🌟 Pago 100% com crédito de embaixador (' + esc((o.credit||{}).code||'') + ')';
   if(o._pm==='whatsapp') return 'WhatsApp (pagamento combinado por lá)';
   if(o._pm==='pix') return '💠 Pix direto no site — confira no seu banco se o valor caiu e depois confirme o pagamento';
@@ -552,11 +597,12 @@ function markSeen(){
 /* ============ abas ============ */
 function setTab(t){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
-  ['orders','customers','products','reviews','delivery','pix','amb','recs','shopee'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hide', x!==t));
+  ['orders','customers','fin','products','reviews','delivery','pix','amb','recs','shopee'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hide', x!==t));
   if(t==='amb') ambLoad();
   if(t==='delivery') dlLoad();
   if(t==='orders') markSeen();
   if(t==='customers') renderCustomers();
+  if(t==='fin') finLoad();
   if(t==='reviews') loadReviews();
   if(t==='products') loadProducts();
   if(t==='pix') pxLoad();
@@ -615,7 +661,7 @@ function renderOrders(){
     const pre = o._items.some(i=>i.preorder);
     return `<div class="o-row" onclick="openDetail('${esc(o.order_nsu)}')">
       <div><div class="o-name">${esc(o._cust.name||'Cliente')}</div>
-        <div class="o-sub">#${esc(o.order_nsu)} · ${dt(o._date)} · ${o._pm==='whatsapp'?'WhatsApp':o._pm==='credito'?'🌟 Crédito':o._pm==='pix'?'Pix':'InfinitePay'}</div></div>
+        <div class="o-sub">#${esc(o.order_nsu)} · ${dt(o._date)} · ${o.source==='painel'?'✍️ '+(NV_CH[o.channel]||'WhatsApp'):o._pm==='whatsapp'?'WhatsApp':o._pm==='credito'?'🌟 Crédito':o._pm==='pix'?'Pix':'InfinitePay'}</div></div>
       <div class="o-right"><div class="o-total">${fmt(o._total)}</div><span class="status st-${esc(o.status)}">${STATUS_LABEL[o.status]||esc(o.status)}</span></div>
       <div class="o-items">${n} ${n===1?'item':'itens'}: ${esc(itemsText(o))}</div>
       <div class="tags">${rtOpen(o)?`<span class="tag rt">↩️ ${o.returnRequest.wants==='troca'?'Troca':'Devolução'} · ${esc((RT_STATUS[o.returnRequest.status]||'').replace(/^\S+ /,''))}</span>`:''}${o.box?`<span class="tag" style="background:#F3ECFF;color:#6D42B8">🎀 BOX · ${esc(o.box.pet||'pet')}</span>`:''}${o._coupon?`<span class="tag cup">🎟 ${esc(o._coupon.code)}</span>`:''}${o.credit&&o.credit.amount?`<span class="tag amb">🌟 Crédito ${fmt(o.credit.amount)}</span>`:''}${o._coupon&&o._coupon.invalid?`<span class="tag rt">⚠️ ${esc(o._coupon.code)}: ${esc(o._coupon.invalid)}</span>`:''}${pre?'<span class="tag pre">📦 Encomenda</span>':''}${o._ship&&(o._ship.local||/motoboy/i.test(o._ship.label||''))?'<span class="tag" style="background:#FFE4EF;color:#C24E7A">🛵 Entrega hoje</span>':''}${o._addr.city?`<span class="tag">📍 ${esc(o._addr.city)}</span>`:''}${o.trackingCode?`<span class="tag">🔎 ${esc(o.trackingCode)}</span>`:''}</div>
@@ -971,31 +1017,79 @@ function buildCustomers(){
     }
     if(r && u.email && (r.email||'').toLowerCase()!==u.email.toLowerCase()) r.acctEmail = u.email;
     if(!r){ r={ name:u.name, phone:u.phone, email:u.email, addr:null, orders:[], total:0, coupons:new Set(), account:true, created:u.createdAt }; map.set(k||('u:'+u.email), r); }
-    r.account = true; r.created = u.createdAt; r.name = r.name || u.name; r.userEmail = u.email;
+    r.account = true; r.created = u.createdAt; r.name = r.name || u.name; r.userEmail = u.email; r.user = u; r.phone = r.phone || u.phone;
   });
   return [...map.values()].map(r=>{
     r.orders.sort((a,b)=>new Date(b._date)-new Date(a._date));
     r.last = r.orders[0] ? r.orders[0]._date : null;
-    r.addr = r.orders[0] ? r.orders[0]._addr : null;
+    r.addr = (r.orders.find(o => o._addr && o._addr.street) || {})._addr || (r.user && r.user.address) || null;
+    r.sales = r.orders.filter(o => o._sale).length;
+    r.avg = r.sales ? r.total / r.sales : 0;
     return r;
   }).sort((a,b)=> new Date(b.last||b.created||0) - new Date(a.last||a.created||0));
 }
 function renderCustomers(){
   const q = (document.getElementById('cq').value||'').trim().toLowerCase(); const qd = digits(q);
-  const list = buildCustomers().filter(r=>{
+  const all = buildCustomers();
+  const buyers = all.filter(r => r.sales > 0);
+  const tot = buyers.reduce((t,r)=>t+r.total,0);
+  const back = buyers.filter(r => r.sales >= 2).length;
+  const st = document.getElementById('cStats');
+  if(st) st.innerHTML = `
+    <div class="stat"><div class="num">${buyers.length}</div><div class="lbl">Clientes que compraram</div></div>
+    <div class="stat"><div class="num">${buyers.length ? Math.round(back/buyers.length*100) : 0}%</div><div class="lbl">Voltaram a comprar (${back})</div></div>
+    <div class="stat"><div class="num">${buyers.length ? fmt(tot/buyers.length) : '—'}</div><div class="lbl">Gasto médio por cliente</div></div>
+    <div class="stat"><div class="num">${all.filter(r=>r.account).length}</div><div class="lbl">Com conta no site</div></div>`;
+  const sort = (document.getElementById('csort')||{}).value || 'gasto';
+  const list = all.filter(r=>{
     if(!q) return true;
     return [r.name,r.email,r.phone,r.addr&&r.addr.city].join(' ').toLowerCase().includes(q) || (qd.length>=4 && digits(r.phone).includes(qd));
-  });
-  document.getElementById('customersList').innerHTML = list.length ? list.map(r=>{
+  }).sort((a,b) => sort==='gasto' ? (b.total-a.total) || (b.sales-a.sales)
+    : sort==='pedidos' ? (b.sales-a.sales) || (b.total-a.total)
+    : sort==='nome' ? String(a.name||'').localeCompare(String(b.name||''),'pt-BR')
+    : new Date(b.last||b.created||0) - new Date(a.last||a.created||0));
+  const rank = new Map(buyers.slice().sort((a,b)=>b.total-a.total).slice(0,3).map((r,i)=>[r,['🥇','🥈','🥉'][i]]));
+  CUST_VIEW = list;
+  document.getElementById('customersList').innerHTML = list.length ? list.map((r, idx)=>{
     const a = r.addr ? [ [r.addr.street,r.addr.number].filter(Boolean).join(', '), r.addr.neighborhood, r.addr.city, r.addr.cep?('CEP '+fmtCep(r.addr.cep)):'' ].filter(Boolean).join(' · ') : '';
-    return `<div class="c-row"><div class="c-top"><div><div class="c-name">${esc(r.name||'Sem nome')} ${r.account?'<span class="tag">✔ conta no site</span>':''}</div>
+    const acct = r.account ? (r.user && r.user.createdByStore && !r.user.hasPassword ? '<span class="tag" style="background:#FFF4D6;color:#9A6B00">conta criada por você · falta ela ativar</span>' : '<span class="tag">✔ conta no site</span>') : '';
+    return `<div class="c-row"><div class="c-top"><div><div class="c-name">${rank.get(r)||''} ${esc(r.name||'Sem nome')} ${acct}</div>
       <div class="c-meta">${r.phone?'📞 '+esc(r.phone)+' ':''}${r.phone?`<a href="${waLink(r.phone)}" target="_blank" rel="noopener" style="color:var(--green);font-weight:700">WhatsApp</a>`:''}${r.email?'<br>✉ '+esc(r.email):''}${r.acctEmail?'<br>🔑 conta: '+esc(r.acctEmail):''}${a?'<br>📍 '+esc(a):''}</div></div>
-      <div style="text-align:right"><div class="o-total">${fmt(r.total)}</div><div class="c-meta">${r.orders.length} pedido${r.orders.length===1?'':'s'}${r.last?'<br>último: '+dt(r.last):(r.created?'<br>cadastro: '+dt(r.created):'')}</div></div></div>
+      <div style="text-align:right"><div class="o-total">${fmt(r.total)}</div><div class="c-meta">${r.sales} compra${r.sales===1?'':'s'}${r.sales?' · média '+fmt(r.avg):''}${r.last?'<br>última: '+dt(r.last):(r.created?'<br>cadastro: '+dt(r.created):'')}</div></div></div>
       ${r.coupons.size?`<div class="tags" style="margin-top:8px">${[...r.coupons].map(c=>`<span class="tag cup">🎟 ${esc(c)}</span>`).join('')}</div>`:''}
-      ${r.userEmail?`<div style="margin-top:8px"><button class="ghost" style="font-size:12px;padding:4px 12px" onclick="fixUserEmail('${esc(r.userEmail)}','${esc(r.acctEmail?(r.email||''):'')}')">✏️ Corrigir e-mail da conta</button></div>`:''}
+      <div class="btnrow" style="margin-top:8px;gap:6px">
+        <button class="ghost" style="font-size:12px;padding:4px 12px" onclick="nvOpen(CUST_VIEW[${idx}])">➕ Registrar venda</button>
+        ${!r.account?`<button class="ghost" style="font-size:12px;padding:4px 12px" onclick="custCreateAccount(${idx})">🔑 Criar conta no site</button>`:''}
+        ${r.account && r.user && r.user.createdByStore && !r.user.hasPassword && r.phone?`<a class="ghost" style="font-size:12px;padding:4px 12px;text-decoration:none" href="${waLink(r.phone, acctInviteMsg(r))}" target="_blank" rel="noopener">💬 Mandar convite para ativar</a>`:''}
+        ${r.userEmail?`<button class="ghost" style="font-size:12px;padding:4px 12px" onclick="fixUserEmail('${esc(r.userEmail)}','${esc(r.acctEmail?(r.email||''):'')}')">✏️ Corrigir e-mail da conta</button>`:''}
+      </div>
       ${r.orders.length?`<div class="c-meta" style="margin-top:8px">${r.orders.slice(0,4).map(o=>`<a href="#" onclick="event.preventDefault();openDetail('${esc(o.order_nsu)}')" style="color:var(--purple-deep);font-weight:600">#${esc(o.order_nsu)}</a>`).join(' · ')}${r.orders.length>4?' …':''}</div>`:''}
     </div>`;
   }).join('') : '<div class="empty">Nenhum cliente ainda.</div>';
+}
+let CUST_VIEW = [];
+function acctInviteMsg(r){
+  const first = String(r.name||'').trim().split(' ')[0];
+  const em = (r.user && r.user.email) || r.email || '';
+  return `Oi${first?', '+first:''}! Tudo bem? 💜\nCriei a sua conta no site da *Bielyy Store* para você acompanhar suas compras, avaliar os produtos e já ter o endereço salvo nas próximas compras.\n\nPara ativar é rapidinho: entre em ${location.origin}, clique em *Criar conta* e use o e-mail *${em}*${r.phone?' e o seu WhatsApp':''}. Aí é só criar a sua senha. 🐾`;
+}
+// cria a conta da cliente pelo painel (sem senha: ela ativa em "Criar conta")
+async function custCreateAccount(idx){
+  const r = CUST_VIEW[idx]; if(!r) return;
+  let email = (r.email||'').trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+    email = (prompt('Qual é o e-mail de ' + (r.name||'cliente') + '? Ele vira o login dela no site.') || '').trim();
+    if(!email) return;
+  }
+  try {
+    const d = await api('admin-account', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: r.name, email, phone: r.phone, address: r.addr }) });
+    if(!d || !d.success) throw new Error((d && d.error) || 'Não deu certo');
+    toast(d.created ? 'Conta criada ✓' : 'A conta já existia: endereço atualizado ✓');
+    await refresh(false);
+    if(r.phone && d.created && confirm('Conta criada! Quer mandar agora no WhatsApp o convite para ela ativar (criar a senha)?')){
+      window.open(waLink(r.phone, acctInviteMsg(Object.assign({}, r, { user: d.user }))), '_blank');
+    }
+  } catch(e){ if(e.message==='senha') return location.reload(); alert(e.message); }
 }
 
 function fixUserEmail(oldEmail, suggestion){
@@ -1226,6 +1320,811 @@ function pxTest(){
     <div class="hint">Leia o QR com o app do seu banco (ou cole o código). O banco mostra o nome do titular da conta: confira se é o mesmo que você escreveu acima, porque é ele que a cliente vai ver.</div></div></div>`;
 }
 
+
+/* ============ registrar venda feita fora do site (WhatsApp, presencial...) ============ */
+let NV = null;
+function nvNew(){
+  return { cust:{ name:'', phone:'', email:'', cpf:'' }, acct:'', lines:[], channel:'whatsapp', pay:'pix', date:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),
+    coupon:'', discount:'', ship:'retirada', shipPrice:'', addr:{ cep:'', street:'', number:'', complement:'', neighborhood:'', city:'' },
+    status:'pago', stock:true, notify:false, note:'', seq:0, mkAcct:true };
+}
+async function nvOpen(cust){
+  NV = nvNew();
+  if(cust && cust.name){ NV._cs = [cust]; }
+  document.getElementById('detail').innerHTML = '<div class="empty">Carregando produtos...</div>';
+  document.getElementById('ov').classList.add('show');
+  try { await loadProducts(); } catch(e){}
+  if(!CAT_BASE){ document.getElementById('detail').innerHTML = '<div class="empty">Não consegui carregar os produtos. Feche e tente de novo.</div>'; return; }
+  if(NV._cs && NV._cs.length) nvPickCust(0); else nvRender();
+}
+const nvAllP = () => pAll();
+// opções de um produto: tamanhos/variações, ou cores (cada cor com o próprio estoque)
+function nvProdOpts(p){
+  if(p.b.colors && p.b.colors.length){
+    const v0 = p.variants[0] || {}, vs = (p.o && p.o.vsold) || {};
+    return p.b.colors.map(c => ({ label:c.label, pix:Number(v0.pix)||Number(v0.cartao)||0, cartao:Number(v0.cartao)||0, color:true,
+      stock: Math.max(0, (Number(c.stock)||0) - (Number(vs[c.label])||0)) }));
+  }
+  return (p.variants.length ? p.variants : [{ label:'' }]).map(v => ({ label: (p.variants.length>1 ? v.label||'' : ''), pix:Number(v.pix)||Number(v.cartao)||0, cartao:Number(v.cartao)||0, stock:p.stock }));
+}
+function nvKitPickList(k){ return k.picks && k.picks.length ? k.picks : (k.pick ? [Object.assign({}, k.pick)] : []); }
+// itens de uma opção do kit já com as escolhas (PICK, PICK0, PICK1...) trocadas pelo produto escolhido
+function nvKitItems(k, v, picks){
+  return (v.items||[]).map(([id,q]) => {
+    if(id==='PICK') return picks[0] != null ? [picks[0], q] : null;
+    const m = /^PICK(\d+)$/.exec(String(id)); if(m) return picks[+m[1]] != null ? [picks[+m[1]], q] : null;
+    return [id, q];
+  }).filter(Boolean);
+}
+function nvKitShort(k, p){ return (k.names && (k.names[p.id] || k.names[String(p.id)])) || p.name; }
+// preço, estoque, nome e itens de cada linha
+function nvCalc(L){
+  const all = nvAllP(), pix = NV.pay !== 'cartao';
+  if(L.kind==='p'){
+    const p = all.find(x=>x.id===L.id); if(!p) return null;
+    const opts = nvProdOpts(p), o = opts[L.opt] || opts[0];
+    return { p, opts, o, name:p.name, variant:o.label, base: pix ? o.pix : o.cartao, img:pPhoto(p.photo), preorder:p.preorder,
+      avail: p.preorder ? Infinity : ((p.soon || p.out) && !o.color ? 0 : o.stock), stockLines: p.preorder ? [] : [Object.assign({ productId:p.id, qty:L.qty }, o.color ? { v:o.label } : {})],
+      soon:p.soon };
+  }
+  const k = kAll().find(x=>x.id===L.id && !x.removed); if(!k) return null;
+  const v = (k.variants||[])[L.opt] || (k.variants||[])[0]; if(!v) return null;
+  const pl = nvKitPickList(k);
+  const picks = pl.map((pk,i) => L.picks[i] === undefined ? (pk.optional ? null : (pk.ids.filter(id=>!(v.exclude||[]).includes(id))[0] ?? null)) : L.picks[i]);
+  const items = nvKitItems(k, v, picks);
+  const info = kVarInfo(items, null, all);
+  const comps = info.comps.map(c => nvKitShort(k, c.p) + (c.q>1?' ('+c.q+'x)':''));
+  const ph = info.comps.find(c=>c.p.photo);
+  return { k, v, pl, picks, name: k.name + (k.variants.length>1 ? ' ('+String(v.label||'').replace(/[()]/g,'')+')' : '') + (comps.length ? ': '+comps.join(' + ') : ''),
+    variant:'', base: pix ? info.pix : info.cartao, img: ph ? pPhoto(ph.p.photo) : '', preorder:false, avail: info.cap, miss: info.miss,
+    stockLines: items.map(([id,q]) => ({ productId:Number(id), qty:(Number(q)||1)*L.qty })) };
+}
+function nvPrice(L, c){ return L.price !== null && L.price !== undefined && L.price !== '' ? Number(String(L.price).replace(',','.'))||0 : (c ? c.base : 0); }
+function nvTotals(){
+  let sub = 0; NV.lines.forEach(L => { const c = nvCalc(L); sub += nvPrice(L, c) * L.qty; });
+  sub = Math.round(sub*100)/100;
+  const disc = Math.min(sub, Math.max(0, Number(String(NV.discount).replace(',','.'))||0));
+  const ship = NV.ship==='retirada' ? 0 : Math.max(0, Number(String(NV.shipPrice).replace(',','.'))||0);
+  return { sub, disc, ship, total: Math.round((sub - disc + ship)*100)/100 };
+}
+function nvField(label, key, ph, type, full){
+  const val = key.startsWith('addr.') ? NV.addr[key.slice(5)] : NV.cust[key];
+  return `<div class="${full?'full':''}"><label>${label}</label><input class="field" ${type?`type="${type}"`:''} placeholder="${esc(ph||'')}" value="${esc(val||'')}" oninput="nvSet('${key}',this.value)"></div>`;
+}
+function nvSet(key, val){
+  if(key.startsWith('addr.')) NV.addr[key.slice(5)] = val; else { NV.cust[key] = val; if(key==='email'||key==='phone') NV.acct = ''; }
+  if(key==='email') nvRenderNotify();
+  nvRenderLink();
+}
+function nvSeg(key, list){
+  return `<div class="nv-seg">${list.map(([v,l])=>`<button class="${NV[key]===v?'on':''}" onclick="NV['${key}']='${v}';nvRender()">${l}</button>`).join('')}</div>`;
+}
+function nvRender(){
+  const t = nvTotals();
+  const ambCodes = (AMBD && AMBD.program && AMBD.program.ambassadors || []).map(a=>a.code);
+  document.getElementById('detail').innerHTML = `
+    <div class="d-top"><div><h2>➕ Registrar venda</h2><div class="o-sub">Venda feita pelo WhatsApp, Instagram ou pessoalmente</div></div>
+      <button class="x" onclick="closeDetail()">✕</button></div>
+
+    <div class="card"><h3>👤 Cliente</h3>
+      <input class="field" style="margin-top:0" placeholder="🔎 Buscar cliente que já comprou ou tem conta (nome, WhatsApp ou e-mail)" oninput="nvCustSearch(this.value)" id="nvCq">
+      <div id="nvCs"></div>
+      <div class="nv-grid" style="margin-top:8px">
+        ${nvField('Nome *','name','Nome da cliente','',true)}
+        ${nvField('WhatsApp','phone','(11) 90000-0000','tel')}
+        ${nvField('E-mail','email','email@exemplo.com','email')}
+        ${nvField('CPF (opcional)','cpf','Só se ela passou','')}
+      </div>
+      <div id="nvLink" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card"><h3>🛍 Produtos</h3>
+      <input class="field" style="margin-top:0" placeholder="🔎 Buscar produto ou kit" oninput="nvProdSearch(this.value)" id="nvPq">
+      <div id="nvPs"></div>
+      <div id="nvLines" style="margin-top:6px">${nvLinesHTML()}</div>
+    </div>
+
+    <div class="card"><h3>💳 Pagamento</h3>
+      <label class="hint">Por onde foi a venda</label>
+      ${nvSeg('channel', [['whatsapp','💬 WhatsApp'],['instagram','📸 Instagram'],['presencial','🤝 Pessoalmente'],['outro','Outro']])}
+      <label class="hint" style="display:block;margin-top:10px">Forma de pagamento <span style="font-weight:400">(o preço dos produtos muda entre Pix e cartão)</span></label>
+      ${nvSeg('pay', [['pix','💠 Pix'],['cartao','💳 Cartão'],['dinheiro','💵 Dinheiro'],['link','🔗 Link de pagamento'],['outro','Outro']])}
+      <div class="nv-grid" style="margin-top:10px">
+        <div><label>Data da venda</label><input class="field" type="date" value="${esc(NV.date)}" onchange="NV.date=this.value"></div>
+        <div><label>Cupom (opcional)</label><input class="field" list="nvAmb" placeholder="Ex.: SNOW10" value="${esc(NV.coupon)}" oninput="NV.coupon=this.value.toUpperCase();nvRenderTotals()">
+          <datalist id="nvAmb">${ambCodes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div><label>Desconto dado (R$)</label><input class="field" inputmode="decimal" placeholder="0,00" value="${esc(NV.discount)}" oninput="NV.discount=this.value;nvRenderTotals()"></div>
+      </div>
+      <div class="hint" style="margin-top:6px">Com o cupom de um embaixador, a venda entra na comissão dele, como nas compras do site.</div>
+    </div>
+
+    <div class="card"><h3>🚚 Entrega</h3>
+      ${nvSeg('ship', [['retirada','🏠 Retirada / em mãos'],['motoboy','🛵 Motoboy'],['correios','📮 Correios'],['loggi','🚚 Loggi'],['outra','Outra']])}
+      ${NV.ship!=='retirada'?`<div class="nv-grid" style="margin-top:10px">
+        <div><label>Frete cobrado da cliente (R$)</label><input class="field" inputmode="decimal" placeholder="0,00 = frete grátis" value="${esc(NV.shipPrice)}" oninput="NV.shipPrice=this.value;nvRenderTotals()"></div><div></div>
+        ${nvField('CEP','addr.cep','00000-000','')}
+        ${nvField('Bairro','addr.neighborhood','','')}
+        ${nvField('Rua','addr.street','','',true)}
+        ${nvField('Número','addr.number','','')}
+        ${nvField('Complemento','addr.complement','','')}
+        ${nvField('Cidade','addr.city','São Paulo','',true)}
+      </div>`:''}
+    </div>
+
+    <div class="card"><h3>📌 Situação</h3>
+      <select class="field" style="margin-top:0" onchange="NV.status=this.value;nvRender()">
+        ${[['pago','✅ Pago (ainda vou separar/enviar)'],['em_preparacao','📦 Pago e em preparação'],['enviado','🚚 Pago e já enviado'],['entregue','🎉 Pago e já entregue'],['aguardando_pagamento','⏳ Aguardando pagamento']].map(([v,l])=>`<option value="${v}" ${NV.status===v?'selected':''}>${l}</option>`).join('')}
+      </select>
+      <label class="nv-check"><input type="checkbox" ${NV.stock?'checked':''} onchange="NV.stock=this.checked;nvRender()"><span><b>Tirar do estoque do site</b><br><span class="hint">${NV.status==='aguardando_pagamento'?'Os produtos saem do estoque quando você confirmar o pagamento no pedido.':'Os produtos saem do estoque do site agora.'} Desmarque só se essa venda já estava descontada na sua contagem de estoque.</span></span></label>
+      <div id="nvNotify">${nvNotifyHTML()}</div>
+      <textarea class="field" placeholder="Observação interna (só você vê)" oninput="NV.note=this.value">${esc(NV.note)}</textarea>
+    </div>
+
+    <div class="card"><div class="sum" id="nvSum" style="margin-top:0">${nvSumHTML(t)}</div>
+      <div class="btnrow" style="margin-top:12px"><button class="btn" id="nvSave" onclick="nvSave()">✅ Registrar venda</button><button class="btn line" onclick="closeDetail()">Cancelar</button></div>
+      <div class="hint" id="nvErr" style="color:var(--red);margin-top:6px"></div>
+    </div>`;
+  nvRenderLink();
+}
+function nvNotifyHTML(){
+  const has = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(NV.cust.email||'') || !!NV.acct;
+  if(!has) return `<div class="hint" style="margin-top:8px">💡 Com o e-mail da cliente, dá para mandar a confirmação do pedido por e-mail.</div>`;
+  return `<label class="nv-check"><input type="checkbox" ${NV.notify?'checked':''} onchange="NV.notify=this.checked"><span>Mandar e-mail de confirmação para a cliente</span></label>`;
+}
+function nvRenderNotify(){ const b = document.getElementById('nvNotify'); if(b) b.innerHTML = nvNotifyHTML(); }
+// avisa se a cliente já tem conta no site (aí o pedido aparece em "Meus pedidos")
+function nvRenderLink(){
+  const b = document.getElementById('nvLink'); if(!b) return;
+  const em = (NV.cust.email||'').trim().toLowerCase(), ph = digits(NV.cust.phone).slice(-10);
+  const u = USERS.find(u => (em && (u.email||'').toLowerCase()===em) || (NV.acct && (u.email||'').toLowerCase()===NV.acct)) ||
+    (ph.length===10 ? (USERS.filter(u => digits(u.phone).slice(-10)===ph).length===1 ? USERS.find(u => digits(u.phone).slice(-10)===ph) : null) : null);
+  NV._hasAcct = !!u;
+  if(u){ b.innerHTML = `<div class="nv-ok">✔ Tem conta no site (${esc(u.email)}): a compra vai aparecer em “Meus pedidos” na conta dela${u.address&&u.address.street?' e o endereço salvo já veio preenchido':''}.</div>`; return; }
+  if(!em && ph.length<10){ b.innerHTML = ''; return; }
+  const okMail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em);
+  b.innerHTML = okMail
+    ? `<label class="nv-check" style="margin-top:0"><input type="checkbox" ${NV.mkAcct?'checked':''} onchange="NV.mkAcct=this.checked"><span><b>Criar a conta dela no site</b> com este e-mail<br><span class="hint">A compra e o endereço ficam salvos na conta. Ela ativa depois clicando em “Criar conta” no site com o mesmo e-mail (e WhatsApp) e criando a senha.</span></span></label>`
+    : `<div class="hint">Ainda sem conta no site. A compra fica guardada e aparece em “Meus pedidos” quando ela criar a conta com este WhatsApp. Com o e-mail dela, dá para criar a conta agora.</div>`;
+}
+function nvCustSearch(q){
+  const box = document.getElementById('nvCs'); q = q.trim().toLowerCase(); const qd = digits(q);
+  if(q.length<2){ box.innerHTML=''; return; }
+  const list = buildCustomers().filter(r => [r.name,r.email,r.acctEmail,r.phone].join(' ').toLowerCase().includes(q) || (qd.length>=4 && digits(r.phone).includes(qd))).slice(0,8);
+  NV._cs = list;
+  box.innerHTML = list.length ? `<div class="nv-sug">${list.map((r,i)=>`<button onclick="nvPickCust(${i})"><div><b>${esc(r.name||'Sem nome')}</b> ${r.account?'<span class="tag">✔ conta</span>':''}<div class="s">${esc([r.phone,r.email||r.acctEmail].filter(Boolean).join(' · '))}${r.orders.length?' · '+r.orders.length+' pedido'+(r.orders.length>1?'s':''):''}</div></div></button>`).join('')}</div>` : '<div class="hint" style="margin-top:4px">Nenhuma cliente encontrada: preencha os dados abaixo.</div>';
+}
+function nvPickCust(i){
+  const r = (NV._cs||[])[i]; if(!r) return;
+  const u = USERS.find(u => r.email && (u.email||'').toLowerCase()===String(r.email).toLowerCase()) || USERS.find(u => r.acctEmail && (u.email||'').toLowerCase()===String(r.acctEmail).toLowerCase());
+  NV.cust = { name:r.name||'', phone:r.phone||'', email:(u&&u.email)||r.email||'', cpf:'' };
+  const last = r.orders && r.orders[0];
+  if(last && last._cust && last._cust.cpf) NV.cust.cpf = last._cust.cpf;
+  NV.acct = u ? String(u.email).toLowerCase() : '';
+  const saved = (u && u.address) || r.addr;
+  if(saved && saved.street){ NV.addr = Object.assign({ cep:'', street:'', number:'', complement:'', neighborhood:'', city:'' }, saved); if(NV.ship==='retirada') NV.ship = 'motoboy'; }
+  nvRender();
+}
+function nvProdSearch(q){
+  const box = document.getElementById('nvPs'); q = q.trim().toLowerCase();
+  if(q.length<2){ box.innerHTML=''; return; }
+  const words = q.split(/\s+/);
+  const hit = s => words.every(w => s.toLowerCase().includes(w));
+  const prods = nvAllP().filter(p => !p.hidden && hit([p.name, p.brand, p.category].join(' '))).slice(0,10).map(p => ({ kind:'p', id:p.id, name:p.name, img:pPhoto(p.photo),
+    s: p.preorder ? 'Sob encomenda' : p.soon ? 'Aguardando chegada' : (p.stock>0 ? p.stock+' em estoque' : 'Sem estoque'), price:(p.variants[0]||{}).pix }));
+  const all = nvAllP();
+  const kits = kAll().filter(k => !k.removed && hit('kit ' + k.name)).slice(0,5).map(k => { const x = kSummary(k, all); return { kind:'k', id:k.id, name:(k.emoji?k.emoji+' ':'')+k.name, img:x.photo?pPhoto(x.photo):'', s: x.cap>0 ? 'Dá para montar '+x.cap : 'Falta item no estoque', price:x.from }; });
+  const list = [...kits, ...prods];
+  box.innerHTML = list.length ? `<div class="nv-sug">${list.map(r=>`<button onclick="nvAdd('${r.kind}',${r.id})">${r.img?`<img src="${esc(r.img)}" alt="">`:'<span style="width:40px;text-align:center;font-size:22px">🎁</span>'}<div style="flex:1"><b>${esc(r.name)}</b><div class="s">${esc(r.s)}${r.price?' · '+fmt(r.price)+' no Pix':''}</div></div><span style="font-weight:700;color:var(--purple-deep)">＋</span></button>`).join('')}</div>` : '<div class="hint" style="margin-top:4px">Nenhum produto encontrado.</div>';
+}
+function nvAdd(kind, id){
+  NV.lines.push({ key: ++NV.seq, kind, id, opt:0, picks:[], qty:1, price:null });
+  const q = document.getElementById('nvPq'); if(q){ q.value=''; } document.getElementById('nvPs').innerHTML='';
+  nvRefreshLines();
+}
+function nvLine(key){ return NV.lines.find(l=>l.key===key); }
+function nvLinesHTML(){
+  if(!NV.lines.length) return '<div class="hint">Busque acima e toque no produto para adicionar.</div>';
+  // quanto de cada produto esta venda está usando (para avisar se passar do estoque)
+  const use = {}; const calcs = NV.lines.map(L => nvCalc(L));
+  calcs.forEach(c => c && c.stockLines.forEach(s => { const k = s.productId + (s.v?'|'+s.v:''); use[k] = (use[k]||0) + s.qty; }));
+  return NV.lines.map((L, i) => {
+    const c = calcs[i];
+    if(!c) return `<div class="nv-line"><span></span><div class="nv-warn">Produto não encontrado</div><button class="nv-x" onclick="nvDel(${L.key})">✕</button></div>`;
+    let optsHTML = '';
+    if(L.kind==='p' && c.opts.length>1) optsHTML = `<select onchange="nvLine(${L.key}).opt=+this.value;nvLine(${L.key}).price=null;nvRefreshLines()">${c.opts.map((o,j)=>`<option value="${j}" ${j===L.opt?'selected':''}>${esc(o.label||'Opção '+(j+1))}${o.color?' · '+o.stock+' em estoque':''}</option>`).join('')}</select>`;
+    if(L.kind==='k'){
+      if(c.k.variants.length>1) optsHTML += `<select onchange="nvLine(${L.key}).opt=+this.value;nvLine(${L.key}).picks=[];nvLine(${L.key}).price=null;nvRefreshLines()">${c.k.variants.map((v,j)=>`<option value="${j}" ${j===L.opt?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`;
+      const usesPick = (c.v.items||[]).map(it=>String(it[0]));
+      c.pl.forEach((pk, pi) => {
+        if(!usesPick.includes('PICK'+pi) && !(pi===0 && usesPick.includes('PICK'))) return;
+        const ids = pk.ids.filter(id => !(c.v.exclude||[]).includes(id));
+        const all = nvAllP();
+        optsHTML += `<select onchange="nvLine(${L.key}).picks[${pi}]=this.value===''?null:+this.value;nvLine(${L.key}).price=null;nvRefreshLines()">
+          ${pk.optional?`<option value="" ${c.picks[pi]==null?'selected':''}>${esc(pk.none||'Nenhum')}</option>`:''}
+          ${ids.map(id=>{ const p = all.find(x=>x.id===id); return p ? `<option value="${id}" ${c.picks[pi]===id?'selected':''}>${esc((pk.label||'Escolha')+': '+nvKitShort(c.k,p))}${p.stock>0&&!p.soon?'':' (sem estoque)'}</option>` : ''; }).join('')}</select>`;
+      });
+    }
+    const price = nvPrice(L, c);
+    let warn = '';
+    if(L.kind==='p' && !c.preorder){
+      const k = c.p.id + (c.o.color?'|'+c.o.label:'');
+      if(c.soon) warn = 'Este produto está como “aguardando chegada” no site.';
+      else if(use[k] > c.avail) warn = `Só ${c.avail} em estoque no site.`;
+    }
+    if(L.kind==='k' && c.miss && c.miss.length) warn = 'Sem estoque no site: ' + c.miss.join(', ');
+    if(L.kind==='k' && !warn && L.qty > c.avail) warn = `Dá para montar só ${c.avail} com o estoque do site.`;
+    return `<div class="nv-line">
+      ${c.img?`<img src="${esc(c.img)}" alt="">`:'<span style="font-size:24px;text-align:center">🎁</span>'}
+      <div><div class="nm">${esc(c.name)}${c.preorder?' <span class="tag pre">Encomenda</span>':''}</div>${optsHTML}
+        <div class="row"><span class="nv-qty"><button onclick="nvQty(${L.key},-1)">−</button><span>${L.qty}</span><button onclick="nvQty(${L.key},1)">+</button></span>
+          <span>R$</span><input inputmode="decimal" value="${price.toFixed(2).replace('.',',')}" onchange="nvLine(${L.key}).price=this.value;nvRefreshLines()" title="Preço de cada unidade">
+          <span class="hint">cada · total <b>${fmt(price*L.qty)}</b></span></div>
+        ${warn?`<div class="nv-warn">⚠️ ${esc(warn)}</div>`:''}
+      </div>
+      <button class="nv-x" onclick="nvDel(${L.key})" title="Tirar">✕</button></div>`;
+  }).join('');
+}
+function nvQty(key, d){ const L = nvLine(key); if(!L) return; L.qty = Math.max(1, Math.min(99, L.qty + d)); nvRefreshLines(); }
+function nvDel(key){ NV.lines = NV.lines.filter(l=>l.key!==key); nvRefreshLines(); }
+function nvRefreshLines(){ const b = document.getElementById('nvLines'); if(b) b.innerHTML = nvLinesHTML(); nvRenderTotals(); }
+function nvSumHTML(t){
+  return `<div><span>Produtos</span><span>${fmt(t.sub)}</span></div>
+    ${t.disc?`<div class="disc"><span>Desconto${NV.coupon?' (cupom '+esc(NV.coupon)+')':''}</span><span>− ${fmt(t.disc)}</span></div>`:''}
+    ${NV.ship!=='retirada'?`<div><span>Frete</span><span>${t.ship?fmt(t.ship):'Grátis'}</span></div>`:''}
+    <div class="tot"><span>Total</span><span>${fmt(t.total)}</span></div>`;
+}
+function nvRenderTotals(){ const b = document.getElementById('nvSum'); if(b) b.innerHTML = nvSumHTML(nvTotals()); }
+async function nvSave(){
+  const err = document.getElementById('nvErr'), btn = document.getElementById('nvSave');
+  err.textContent = '';
+  if(!NV.cust.name.trim()) { err.textContent = 'Coloque o nome da cliente.'; return; }
+  if(!NV.cust.phone.trim() && !NV.cust.email.trim()) { err.textContent = 'Coloque o WhatsApp ou o e-mail da cliente: é por eles que a compra aparece na conta dela.'; return; }
+  if(!NV.lines.length) { err.textContent = 'Adicione pelo menos um produto.'; return; }
+  const calcs = NV.lines.map(L => nvCalc(L));
+  if(calcs.some(c=>!c)) { err.textContent = 'Tem um produto que não existe mais na lista: tire ele.'; return; }
+  const warns = document.querySelectorAll('#nvLines .nv-warn').length;
+  if(warns && NV.stock && !confirm('Tem produto com estoque menor do que essa venda no site. Registrar mesmo assim? (o estoque do site pode ficar zerado)')) return;
+  const t = nvTotals();
+  const shipNames = { motoboy:'Motoboy', correios:'Correios', loggi:'Loggi', outra:'Entrega' };
+  const body = {
+    password: PASSWORD,
+    customer: NV.cust, accountEmail: NV.acct || undefined,
+    items: NV.lines.map((L,i) => { const c = calcs[i]; return { name:c.name, variant:c.variant, qty:L.qty, unitPrice:nvPrice(L,c), productId: L.kind==='p' ? String(c.p.id) : String(c.k.id), preorder:!!c.preorder, img:c.img.replace(/^\//,'') }; }),
+    stockItems: calcs.flatMap(c => c.stockLines),
+    updateStock: NV.stock,
+    channel: NV.channel, payment: NV.pay, date: NV.date, status: NV.status,
+    couponCode: NV.coupon.trim(), discount: t.disc,
+    shipping: NV.ship==='retirada' ? { label:'Retirada / entregue em mãos', price:0, local:true } : { label: shipNames[NV.ship], price:t.ship, carrier: NV.ship==='outra' ? 'outra' : NV.ship, local: NV.ship==='motoboy' },
+    address: NV.ship==='retirada' ? {} : NV.addr,
+    notify: NV.notify, note: NV.note,
+    createAccount: !NV._hasAcct && NV.mkAcct && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((NV.cust.email||'').trim())
+  };
+  btn.disabled = true; btn.textContent = 'Registrando...';
+  try {
+    const r = await api('admin-create-order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if(!r || !r.success) throw new Error((r && r.error) || 'Erro ao salvar');
+    SEEN.add(r.order.order_nsu); localStorage.setItem('bielyy_seen_orders', JSON.stringify([...SEEN].slice(-500)));
+    toast('Venda registrada ✓' + (r.accountCreated ? ' · conta criada' : '') + (r.emailSent ? ' · e-mail enviado' : ''));
+    CAT_DOC.v = 0; // estoque mudou: na próxima vez lê de novo do servidor
+    await refresh(false);
+    if(CAT_BASE) loadProducts();
+    openDetail(r.order.order_nsu);
+  } catch(e){
+    if(e.message==='senha') return location.reload();
+    err.textContent = e.message || 'Não consegui registrar. Tente de novo.';
+    btn.disabled = false; btn.textContent = '✅ Registrar venda';
+  }
+}
+
+
+/* ============ financeiro: lucro, custos, embalagens, despesas e campanhas ============ */
+let FIN = null, FIN_VIEW = 'pedidos', FIN_PER = 'mes', FIN_BUSY = false, FIN_COST_DIRTY = {};
+const FIN_CATS = [['campanha','📣 Campanhas pagas'],['publicidade','🖨️ Publicidade e gráfica'],['site','💻 Site e ferramentas'],['frete','📦 Frete e correios'],['taxas','🏦 Taxas e impostos'],['equipe','🤝 Ajudantes e serviços'],['outros','Outros']];
+const FIN_CAT = Object.fromEntries(FIN_CATS);
+const r2 = n => Math.round((Number(n)||0)*100)/100;
+const num = v => { let t = String(v==null?'':v).trim().replace(/[R$\s]/g,''); if(t.includes(',')) t = t.replace(/\./g,'').replace(',','.'); const n = Number(t); return Number.isFinite(n) ? n : 0; };
+const finId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const ymNow = () => new Date(Date.now() - 3*3600e3).toISOString().slice(0,7);
+const ymOfIso = iso => { if(!iso) return ''; if(/^\d{4}-\d{2}(-\d{2})?$/.test(iso)) return iso.slice(0,7); const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - 3*3600e3).toISOString().slice(0,7); };
+const ymAdd = (ym, k) => { let [y,m] = ym.split('-').map(Number); m += k; while(m>12){m-=12;y++;} while(m<1){m+=12;y--;} return y+'-'+String(m).padStart(2,'0'); };
+const ymLabel = ym => { const [y,m] = ym.split('-').map(Number); return AMB_MES[m-1].slice(0,3) + '/' + String(y).slice(2); };
+const dDay = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v||'')); return m ? m[3]+'/'+m[2]+'/'+m[1] : (v ? dt(v).slice(0,10) : ''); };
+const pct = v => (Number.isFinite(v) ? (v*100).toFixed(0) : '0') + '%';
+
+async function finLoad(force){
+  const box = document.getElementById('finBox');
+  if(!FIN || force){
+    box.innerHTML = '<div class="empty">Carregando o financeiro...</div>';
+    try {
+      const d = await api('finance', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op:'get' }) });
+      if(!d || !d.success) throw new Error((d && d.error) || 'erro');
+      FIN = d.doc;
+    } catch(e){ if(e.message==='senha') return location.reload(); box.innerHTML = '<div class="empty">Não consegui abrir o financeiro. <a href="#" onclick="finLoad(true);return false">Tentar de novo</a></div>'; return; }
+  }
+  if(!CAT_BASE){ try { await loadProducts(); } catch(e){} }
+  finRender();
+}
+async function finSave(msg){
+  if(FIN_BUSY) { await new Promise(r => setTimeout(r, 400)); return finSave(msg); }
+  FIN_BUSY = true;
+  try {
+    const d = await api('finance', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op:'save', doc: FIN, baseV: FIN.v }) });
+    if(d && d.doc && !d.success){ FIN = d.doc; alert(d.error); finRender(); return false; }
+    if(!d || !d.success) throw new Error((d && d.error) || 'Não consegui salvar');
+    FIN = d.doc; if(msg) toast(msg); return true;
+  } catch(e){ if(e.message==='senha') location.reload(); else alert(e.message); return false; }
+  finally { FIN_BUSY = false; }
+}
+
+// ---------- custos ----------
+function finCost(id){ const c = FIN && FIN.costs ? FIN.costs[String(id)] : null; return c != null && c !== '' ? Number(c) : null; }
+async function finSetCost(id, cost){
+  if(!FIN){ try { const d = await api('finance', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op:'get' }) }); FIN = d.doc; } catch(e){ return; } }
+  if(finCost(id) === r2(cost)) return;
+  FIN.costs[String(id)] = r2(cost);
+  await finSave();
+}
+const matUnit = m => (Number(m.qty) > 0 ? Number(m.paid)/Number(m.qty) : 0);
+function packCost(pack){ let t = 0; Object.entries(pack||{}).forEach(([id,q]) => { const m = FIN.materials.find(x=>x.id===id); if(m) t += matUnit(m) * (Number(q)||0); }); return r2(t); }
+function orderPack(o){
+  const adj = FIN.orders[o.order_nsu];
+  if(adj && adj.pack) return adj.pack;
+  const since = FIN.settings.packSince || '';
+  if(since && String(o._date||'').slice(0,10) < since) return {};
+  return FIN.settings.packDefault || {};
+}
+// produtos que saíram neste pedido (kits já abertos em cada produto)
+function orderLines(o){
+  if(Array.isArray(o.stockItems) && o.stockItems.length) return o.stockItems.map(l => ({ id:String(l.productId), qty:Number(l.qty)||1 }));
+  return (o.itemsDetailed||[]).filter(i => i.productId && Number(i.productId) < 9000).map(i => ({ id:String(i.productId), qty:Number(i.qty)||1 }));
+}
+const isCardOrder = o => o.paymentDetail === 'cartao' || o.paymentDetail === 'link' || (o._pm === 'infinitepay' && o.paymentDetail !== 'pix');
+function finOrder(o){
+  const adj = FIN.orders[o.order_nsu] || {};
+  const revenue = r2(o._total);
+  const shipCharged = o._ship ? (o._ship.free ? 0 : Number(o._ship.price)||0) : 0;
+  const fee = adj.fee != null ? Number(adj.fee) : (isCardOrder(o) ? r2(revenue * (Number(FIN.settings.cardFee)||0)) : 0);
+  const shipCost = adj.shipCost != null ? Number(adj.shipCost) : (o._ship && o._ship.cost != null ? Number(o._ship.cost) : shipCharged);
+  let productCost = 0, missing = [];
+  if(adj.productCost != null) productCost = Number(adj.productCost);
+  else {
+    const lines = orderLines(o);
+    if(!lines.length) missing.push('itens sem produto do site');
+    lines.forEach(l => { const c = finCost(l.id); if(c == null){ const p = (CAT_BASE ? pAll() : []).find(x => String(x.id) === l.id); missing.push(p ? p.name : 'produto ' + l.id); } else productCost += c * l.qty; });
+    (o.itemsDetailed||[]).filter(i => i.preorder).forEach(i => missing.push(i.name + ' (encomenda)'));
+  }
+  const pack = orderPack(o), pc = packCost(pack);
+  const commission = r2(o._commission || 0), extra = Number(adj.extra)||0;
+  const profit = r2(revenue - fee - shipCost - productCost - commission - pc - extra);
+  return { key:o.order_nsu, kind:'pedido', o, date:o._date, ym:ymOfIso(o._date), client:(o._cust && o._cust.name) || 'Cliente', revenue, fee:r2(fee), shipCost:r2(shipCost), productCost:r2(productCost), commission, pack, packCost:pc, extra, profit, missing: missing.filter((x,i,a)=>a.indexOf(x)===i), adj, coupon: o._coupon && o._coupon.code };
+}
+function finLegacy(l){
+  const pc = packCost(l.pack);
+  const profit = r2((Number(l.total)||0) - (Number(l.fee)||0) - (Number(l.shipCost)||0) - (Number(l.productCost)||0) - (Number(l.commission)||0) - pc - (Number(l.extra)||0));
+  return { key:'L:'+l.id, kind:'planilha', l, date:l.date, ym:ymOfIso(l.date), client:l.client||'Cliente', revenue:r2(l.total), fee:r2(l.fee), shipCost:r2(l.shipCost), productCost:r2(l.productCost), commission:r2(l.commission), pack:l.pack||{}, packCost:pc, extra:Number(l.extra)||0, profit, missing:[], coupon:l.coupon||'' };
+}
+function finAllSales(){
+  return [...ORDERS.filter(o => o._sale).map(finOrder), ...FIN.legacy.map(finLegacy)].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
+}
+// meses do período escolhido
+function finFirstYm(){
+  const ys = [...ORDERS.map(o=>ymOfIso(o._date)), ...FIN.legacy.map(l=>ymOfIso(l.date)), ...FIN.expenses.map(e=>ymOfIso(e.date)), ...FIN.purchases.map(p=>ymOfIso(p.date))].filter(Boolean).sort();
+  return ys[0] || ymNow();
+}
+function finMonths(per){
+  const now = ymNow();
+  if(per === 'mes') return [now];
+  if(per === 'mesp') return [ymAdd(now,-1)];
+  if(per === '3m') return [ymAdd(now,-2), ymAdd(now,-1), now];
+  if(per === 'ano'){ const out = []; for(let m = now.slice(0,4)+'-01'; m <= now; m = ymAdd(m,1)) out.push(m); return out; }
+  if(/^\d{4}-\d{2}$/.test(per)) return [per];
+  const out = []; for(let m = finFirstYm(); m <= now; m = ymAdd(m,1)) out.push(m); return out;
+}
+// quanto uma despesa pesa nesses meses (mensal conta uma vez em cada mês)
+function expAmount(e, months){
+  const v = Number(e.value)||0, start = ymOfIso(e.date) || finFirstYm();
+  if(e.freq === 'mensal'){
+    const end = e.end || ymNow();
+    return r2(months.filter(m => m >= start && m <= end).length * v);
+  }
+  return months.includes(start) ? v : 0;
+}
+function finTotals(months){
+  const set = new Set(months);
+  const sales = finAllSales().filter(s => set.has(s.ym));
+  const t = { sales, n: sales.length, revenue:0, fee:0, ship:0, cost:0, comm:0, pack:0, extra:0, profit:0, exp:0, expCat:{}, buys:0, mats:0 };
+  sales.forEach(s => { t.revenue += s.revenue; t.fee += s.fee; t.ship += s.shipCost; t.cost += s.productCost; t.comm += s.commission; t.pack += s.packCost; t.extra += s.extra; t.profit += s.profit; });
+  FIN.expenses.forEach(e => { const a = expAmount(e, months); if(a){ t.exp += a; t.expCat[e.cat] = (t.expCat[e.cat]||0) + a; } });
+  FIN.purchases.forEach(p => { if(set.has(ymOfIso(p.date))) t.buys += Number(p.value)||0; });
+  FIN.materials.forEach(m => (m.buys||[]).forEach(b => { if(set.has(ymOfIso(b.date))) t.mats += Number(b.paid)||0; }));
+  Object.keys(t).forEach(k => { if(typeof t[k] === 'number') t[k] = r2(t[k]); });
+  t.net = r2(t.profit - t.exp);
+  return t;
+}
+
+// ---------- tela ----------
+function finRender(){
+  const box = document.getElementById('finBox'); if(!box || !FIN) return;
+  const months = finMonths(FIN_PER), t = finTotals(months);
+  const allYm = finMonths('tudo').slice().reverse();
+  const perLabel = FIN_PER==='mes' ? 'este mês' : FIN_PER==='mesp' ? 'mês passado' : FIN_PER==='3m' ? 'últimos 3 meses' : FIN_PER==='ano' ? 'este ano' : FIN_PER==='tudo' ? 'desde o começo' : ymLabel(FIN_PER);
+  const warn = finWarnings();
+  box.innerHTML = `
+    <div class="chips" style="margin-bottom:12px">
+      ${[['mes','Este mês'],['mesp','Mês passado'],['3m','3 meses'],['ano','Este ano'],['tudo','Tudo']].map(([k,l])=>`<button class="chip ${FIN_PER===k?'on':''}" onclick="FIN_PER='${k}';finRender()">${l}</button>`).join('')}
+      <select class="chip" style="padding:6px 10px" onchange="if(this.value){FIN_PER=this.value;finRender()}"><option value="">Escolher mês…</option>${allYm.map(m=>`<option value="${m}" ${FIN_PER===m?'selected':''}>${ymLabel(m)}</option>`).join('')}</select>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num">${fmt(t.revenue)}</div><div class="lbl">Faturamento · ${t.n} venda${t.n===1?'':'s'}</div></div>
+      <div class="stat"><div class="num">${fmt(t.profit)}</div><div class="lbl">Lucro das vendas<br><span style="font-size:11px">já tirando produto, embalagem, frete, taxa e comissão</span></div></div>
+      <div class="stat warn"><div class="num">${fmt(t.exp)}</div><div class="lbl">Despesas (fixas, campanhas...)</div></div>
+      <div class="stat ${t.net<0?'warn':''}" style="${t.net>=0?'background:#EAF7EE':''}"><div class="num" style="${t.net>=0?'color:var(--green)':''}">${fmt(t.net)}</div><div class="lbl">Lucro líquido ${perLabel}</div></div>
+      <div class="stat"><div class="num">${t.revenue ? pct(t.net/t.revenue) : '—'}</div><div class="lbl">Margem líquida · ticket médio ${t.n ? fmt(t.revenue/t.n) : '—'}</div></div>
+    </div>
+    ${warn}
+    <div class="card"><h3>📊 Para onde foi o dinheiro (${perLabel})</h3>${finBreakdown(t)}</div>
+    <div class="card"><h3>📈 Mês a mês</h3>${finChart()}</div>
+    <div class="chips" style="margin:16px 0 10px">
+      ${[['pedidos','🧾 Lucro por venda'],['despesas','💸 Despesas'],['campanhas','📣 Campanhas'],['embalagens','🎁 Embalagens'],['custos','🏷️ Custos dos produtos'],['caixa','🏦 Caixa e estoque'],['config','⚙️ Ajustes']].map(([k,l])=>`<button class="chip ${FIN_VIEW===k?'on':''}" onclick="FIN_VIEW='${k}';finRender()">${l}</button>`).join('')}
+    </div>
+    <div id="finView">${finViewHTML(months, t)}</div>`;
+}
+function finWarnings(){
+  const out = [];
+  const miss = finAllSales().filter(s => s.missing && s.missing.length);
+  if(miss.length) out.push(`⚠️ <b>${miss.length} venda${miss.length>1?'s':''} sem custo de algum produto</b>: o lucro delas está maior do que o real. <a href="#" onclick="FIN_VIEW='custos';finRender();return false">Preencher custos</a>`);
+  const low = FIN.materials.filter(m => { const left = matLeft(m); return Number(m.qty) > 0 && left <= Math.max(1, Number(m.qty)*0.2); });
+  if(low.length) out.push(`🎁 <b>Embalagem acabando:</b> ${low.map(m=>esc(m.name)+' ('+Math.max(0,matLeft(m))+')').join(', ')}`);
+  if(FIN.materials.length && !Object.keys(FIN.settings.packDefault||{}).length) out.push(`📦 <b>Monte o kit padrão de embalagem</b> (o que vai em cada pedido) para o custo entrar sozinho nas vendas novas. <a href="#" onclick="FIN_VIEW='embalagens';finRender();return false">Montar agora</a>`);
+  const dup = finDuplicates();
+  if(dup.length) out.push(`🔁 <b>${dup.length} venda${dup.length>1?'s':''} da planilha parece${dup.length>1?'m':''} repetida${dup.length>1?'s':''}</b> com pedidos do painel (mesmo dia e cliente): ${dup.map(d=>esc(d.l.client)+' '+dDay(d.l.date).slice(0,5)).join(', ')}. Confira em “Lucro por venda” e apague a da planilha se for a mesma.`);
+  return out.length ? `<div class="card" style="border:2px solid #FFE1B0;background:#FFFBF2">${out.map(x=>`<div class="hint" style="color:var(--ink);margin:3px 0">${x}</div>`).join('')}</div>` : '';
+}
+function finDuplicates(){
+  const first = s => String(s||'').trim().toLowerCase().split(/\s+/)[0];
+  return FIN.legacy.filter(l => ORDERS.some(o => o._sale && String(o._date||'').slice(0,10) === String(l.date).slice(0,10) && first(o._cust && o._cust.name) === first(l.client))).map(l => ({ l }));
+}
+function finBreakdown(t){
+  if(!t.revenue && !t.exp) return '<div class="hint">Nenhuma venda ou despesa neste período.</div>';
+  const parts = [['Custo dos produtos', t.cost, '#B79BEA'], ['Embalagens e brindes', t.pack, '#FFB8D2'], ['Frete que você pagou', t.ship, '#9CC9F5'], ['Taxas do cartão', t.fee, '#F7C78B'], ['Comissões (cupons)', t.comm, '#F4A3A3'], ['Outros custos das vendas', t.extra, '#D6D0E6']];
+  FIN_CATS.forEach(([k,l]) => { if(t.expCat[k]) parts.push([l.replace(/^\S+ /,''), t.expCat[k], k==='campanha' ? '#FF7FAE' : '#C9BDE8']); });
+  const base = Math.max(t.revenue, parts.reduce((s,p)=>s+p[1],0) + Math.max(0,t.net), 1);
+  const rows = parts.filter(p => p[1] > 0.004).map(([l,v,c]) => `<div style="display:grid;grid-template-columns:150px 1fr 92px;gap:8px;align-items:center;margin:5px 0;font-size:13px"><span>${esc(l)}</span><span style="background:var(--lavender);border-radius:99px;height:12px;overflow:hidden"><span style="display:block;height:100%;width:${Math.min(100,v/base*100).toFixed(1)}%;background:${c};border-radius:99px"></span></span><b style="text-align:right">${fmt(v)}</b></div>`).join('');
+  return rows + `<div style="display:grid;grid-template-columns:150px 1fr 92px;gap:8px;align-items:center;margin:8px 0 0;font-size:13.5px;border-top:1px solid var(--line);padding-top:8px"><b>${t.net>=0?'Sobrou de lucro':'Faltou (prejuízo)'}</b><span style="background:var(--lavender);border-radius:99px;height:12px;overflow:hidden"><span style="display:block;height:100%;width:${Math.min(100,Math.abs(t.net)/base*100).toFixed(1)}%;background:${t.net>=0?'var(--green)':'var(--red)'};border-radius:99px"></span></span><b style="text-align:right;color:${t.net>=0?'var(--green)':'var(--red)'}">${fmt(t.net)}</b></div>
+    ${t.revenue ? (t.net >= 0 ? `<div class="hint" style="margin-top:6px">De cada R$ 100 vendidos, ${fmt(t.net/t.revenue*100)} ficaram de lucro.</div>` : `<div class="hint" style="margin-top:6px">As vendas deram ${fmt(t.profit)} de lucro, mas as despesas do período foram ${fmt(t.exp)}.</div>`) : ''}`;
+}
+function finChart(){
+  const now = ymNow(), first = finFirstYm(); const ms = []; for(let i = 5; i >= 0; i--){ const m = ymAdd(now,-i); if(m >= first || i === 0) ms.push(m); }
+  const data = ms.map(m => { const t = finTotals([m]); return { m, rev:t.revenue, net:t.net }; });
+  const maxP = Math.max(1, ...data.map(d => Math.max(d.rev, d.net))), maxN = Math.max(0, ...data.map(d => -d.net));
+  const W = 560, plotH = 150, top = 18, negH = maxN ? Math.max(24, plotH * maxN / (maxP + maxN)) : 0, posH = plotH - negH;
+  const y0 = top + posH, H = y0 + negH + (maxN ? 40 : 26), pad = 26, bw = (W - pad*2) / data.length;
+  const k = maxN ? Math.min(posH/maxP, negH/maxN) : posH/maxP, sc = v => Math.abs(v) * k;
+  const bars = data.map((d,i) => { const x = pad + i*bw; const hr = sc(d.rev), hn = sc(d.net);
+    return `<rect x="${x+bw*0.14}" y="${y0-hr}" width="${bw*0.34}" height="${Math.max(1,hr)}" rx="5" fill="#B79BEA"><title>Faturamento ${ymLabel(d.m)}: ${fmt(d.rev)}</title></rect>
+      <rect x="${x+bw*0.52}" y="${d.net>=0?y0-hn:y0}" width="${bw*0.34}" height="${Math.max(1,hn)}" rx="5" fill="${d.net>=0?'#2E9E4F':'#D6532B'}"><title>Lucro líquido ${ymLabel(d.m)}: ${fmt(d.net)}</title></rect>
+      <text x="${x+bw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="#7A6E96">${ymLabel(d.m)}</text>
+      <text x="${x+bw*0.31}" y="${y0-hr-5}" text-anchor="middle" font-size="10" fill="#6D42B8">${d.rev?Math.round(d.rev):''}</text>
+      <text x="${x+bw*0.69}" y="${d.net>=0?y0-hn-5:y0+hn+11}" text-anchor="middle" font-size="10" fill="${d.net>=0?'#2E9E4F':'#D6532B'}">${d.net?Math.round(d.net):''}</text>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><line x1="${pad}" x2="${W-pad}" y1="${y0}" y2="${y0}" stroke="#D9CCF2"/>${bars}</svg>
+    <div class="hint"><span style="color:#8B5FD1">■</span> Faturamento &nbsp; <span style="color:var(--green)">■</span> Lucro líquido (vermelho = prejuízo no mês, já descontando as despesas)</div>`;
+}
+function finViewHTML(months, t){
+  if(FIN_VIEW === 'despesas') return finExpensesHTML(months, t);
+  if(FIN_VIEW === 'campanhas') return finCampaignsHTML();
+  if(FIN_VIEW === 'embalagens') return finMaterialsHTML();
+  if(FIN_VIEW === 'custos') return finCostsHTML();
+  if(FIN_VIEW === 'caixa') return finCashHTML();
+  if(FIN_VIEW === 'config') return finConfigHTML();
+  return finSalesHTML(t);
+}
+
+// ---------- lucro por venda ----------
+function finSalesHTML(t){
+  if(!t.sales.length) return '<div class="empty">Nenhuma venda neste período.</div>';
+  return `<div class="hint" style="margin-bottom:8px">Toque numa venda para ajustar o frete que você pagou, as embalagens usadas ou o custo.</div>` + t.sales.map(s => {
+    const m = s.revenue ? s.profit / s.revenue : 0;
+    return `<div class="o-row" onclick="finEditSale('${esc(s.key)}')" style="grid-template-columns:1fr auto">
+      <div><div class="o-name">${esc(s.client)} ${s.kind==='planilha'?'<span class="tag" style="background:#EEF6E8;color:#3F7A2A">planilha</span>':''}${s.coupon?` <span class="tag cup">🎟 ${esc(s.coupon)}</span>`:''}</div>
+        <div class="o-sub">${s.date?dDay(s.date):'sem data'}${s.kind==='pedido'?' · #'+esc(s.key):''}</div>
+        <div class="o-sub" style="margin-top:3px">Produtos ${fmt(s.productCost)} · Embalagem ${fmt(s.packCost)} · Frete ${fmt(s.shipCost)}${s.fee?' · Taxa '+fmt(s.fee):''}${s.commission?' · Comissão '+fmt(s.commission):''}${s.extra?' · Outros '+fmt(s.extra):''}</div>
+        ${s.missing.length?`<div class="nv-warn">⚠️ Sem custo: ${esc(s.missing.slice(0,3).join(', '))}${s.missing.length>3?'…':''}</div>`:''}</div>
+      <div class="o-right"><div class="o-total">${fmt(s.revenue)}</div><div style="font-weight:700;color:${s.profit>=0?'var(--green)':'var(--red)'};font-size:13px">${s.profit>=0?'lucro ':'prejuízo '}${fmt(s.profit)}</div><div class="o-sub">${pct(m)}</div></div></div>`;
+  }).join('');
+}
+function finEditSale(key){
+  const s = finAllSales().find(x => x.key === key); if(!s) return;
+  const leg = s.kind === 'planilha';
+  const pack = Object.assign({}, s.pack);
+  const f = (id, label, val, hint) => `<div><label>${label}</label><input class="field" id="${id}" inputmode="decimal" value="${val==null?'':String(r2(val)).replace('.',',')}" placeholder="${hint||''}"></div>`;
+  document.getElementById('detail').innerHTML = `
+    <div class="d-top"><div><h2>🧾 ${esc(s.client)}</h2><div class="o-sub">${s.date?dDay(s.date):''}${leg?' · venda da planilha':' · pedido #'+esc(s.key)}</div></div><button class="x" onclick="closeDetail()">✕</button></div>
+    <div class="card"><h3>Valores</h3><div class="nv-grid">
+      ${leg ? f('fsTotal','Total pago pela cliente (R$)', s.revenue) + `<div><label>Cliente</label><input class="field" id="fsClient" value="${esc(s.client)}"></div>` : `<div class="full hint">Pago pela cliente: <b>${fmt(s.revenue)}</b> (vem do pedido)</div>`}
+      ${f('fsShip','Frete que você pagou (R$)', s.shipCost, '0 = retirada / em mãos')}
+      ${f('fsFee','Taxa do cartão (R$)', s.fee)}
+      ${f('fsCost','Custo dos produtos (R$)', s.productCost)}
+      ${f('fsExtra','Outros custos desta venda (R$)', s.extra, 'Ex.: Uber, brinde extra')}
+    </div>
+    ${!leg?`<div class="hint" style="margin-top:6px">O custo dos produtos é calculado pelos custos cadastrados. Se mudar aqui, vale só para esta venda.${s.missing.length?' <b style="color:var(--red)">Falta custo de: '+esc(s.missing.join(', '))+'</b>':''}</div>`:''}</div>
+    <div class="card"><h3>🎁 Embalagens e brindes usados</h3>
+      ${FIN.materials.length ? `<div class="nv-grid">${FIN.materials.map(m => `<div><label>${esc(m.name)} <span style="font-weight:400">(${fmt(matUnit(m))} cada)</span></label><input class="field" type="number" min="0" step="1" data-mat="${esc(m.id)}" value="${pack[m.id]||''}" placeholder="0"></div>`).join('')}</div>` : '<div class="hint">Cadastre as embalagens na aba “Embalagens”.</div>'}
+    </div>
+    <div class="btnrow"><button class="btn" onclick="finSaveSale('${esc(key)}')">💾 Salvar</button>
+      ${!leg && FIN.orders[s.key] ? `<button class="btn line" onclick="finResetSale('${esc(key)}')">Voltar ao automático</button>` : ''}
+      ${leg ? `<button class="btn red" onclick="if(confirm('Apagar esta venda da planilha do financeiro?')) finDelLegacy('${esc(s.l.id)}')">Apagar</button>` : `<button class="btn line" onclick="closeDetail();openDetail('${esc(s.key)}')">Abrir pedido</button>`}</div>`;
+  document.getElementById('ov').classList.add('show');
+}
+async function finSaveSale(key){
+  const v = id => { const el = document.getElementById(id); return el && el.value.trim() !== '' ? r2(num(el.value)) : null; };
+  const pack = {}; document.querySelectorAll('#detail [data-mat]').forEach(el => { const q = parseInt(el.value,10); if(q > 0) pack[el.dataset.mat] = q; });
+  if(key.startsWith('L:')){
+    const l = FIN.legacy.find(x => 'L:'+x.id === key); if(!l) return;
+    l.total = v('fsTotal') ?? l.total; l.client = (document.getElementById('fsClient').value||'').trim() || l.client;
+    l.shipCost = v('fsShip') ?? 0; l.fee = v('fsFee') ?? 0; l.productCost = v('fsCost') ?? 0; l.extra = v('fsExtra') ?? 0; l.pack = pack;
+  } else {
+    const s = finAllSales().find(x => x.key === key); if(!s) return;
+    const adj = {};
+    const ship = v('fsShip'), fee = v('fsFee'), cost = v('fsCost'), extra = v('fsExtra');
+    const base = (() => { const keep = FIN.orders[key]; delete FIN.orders[key]; const a = finOrder(s.o); if(keep) FIN.orders[key] = keep; return a; })();
+    if(ship != null && ship !== base.shipCost) adj.shipCost = ship;
+    if(fee != null && fee !== base.fee) adj.fee = fee;
+    if(cost != null && (cost !== base.productCost || base.missing.length)) adj.productCost = cost;
+    if(extra) adj.extra = extra;
+    if(JSON.stringify(pack) !== JSON.stringify(base.pack)) adj.pack = pack;
+    if(Object.keys(adj).length) FIN.orders[key] = adj; else delete FIN.orders[key];
+  }
+  if(await finSave('Salvo ✓')){ closeDetail(); finRender(); }
+}
+async function finResetSale(key){ delete FIN.orders[key]; if(await finSave('Voltou ao automático ✓')){ closeDetail(); finRender(); } }
+async function finDelLegacy(id){ FIN.legacy = FIN.legacy.filter(l => l.id !== id); if(await finSave('Apagada ✓')){ closeDetail(); finRender(); } }
+
+// ---------- despesas ----------
+function finExpensesHTML(months, t){
+  const fixed = FIN.expenses.filter(e => e.freq === 'mensal' && (!e.end || e.end >= ymNow()));
+  const fixedTot = r2(fixed.reduce((s,e)=>s+(Number(e.value)||0),0));
+  const all = finTotals(finMonths('tudo'));
+  const margin = all.revenue ? all.profit / all.revenue : 0;
+  const list = FIN.expenses.map(e => ({ e, a: expAmount(e, months) })).filter(x => x.a > 0 || (x.e.freq==='mensal' && (!x.e.end || x.e.end >= months[0])))
+    .sort((a,b) => String(b.e.date||'').localeCompare(String(a.e.date||'')));
+  return `
+    <div class="card"><h3>📌 Gastos fixos todo mês: ${fmt(fixedTot)}</h3>
+      ${fixed.length ? fixed.map(e => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(e.desc)} <span class="hint">· ${esc(FIN_CAT[e.cat]||e.cat)}</span></span><b>${fmt(e.value)}</b></div>`).join('') : '<div class="hint">Nenhum gasto mensal cadastrado.</div>'}
+      ${fixedTot && margin > 0 ? `<div class="cm" style="margin-top:8px">Para pagar os fixos, você precisa vender pelo menos <b>${fmt(fixedTot/margin)}</b> por mês (com a margem média das suas vendas, de ${pct(margin)}).</div>` : ''}
+    </div>
+    <div class="card"><h3>➕ Nova despesa</h3>${finExpForm()}</div>
+    <div class="card"><h3>Despesas do período · ${fmt(t.exp)}</h3>
+      ${list.length ? list.map(({e,a}) => `<div class="o-row" style="grid-template-columns:1fr auto;cursor:default">
+        <div><div class="o-name">${esc(e.desc)}</div><div class="o-sub">${esc(FIN_CAT[e.cat]||e.cat)} · ${e.freq==='mensal' ? 'todo mês desde '+ymLabel(ymOfIso(e.date)||finFirstYm())+(e.end?' até '+ymLabel(e.end):'') : (e.date?dDay(e.date):'sem data')}${e.coupon?' · cupom '+esc(e.coupon):''}</div></div>
+        <div class="o-right"><div class="o-total">${fmt(a || e.value)}</div><div class="o-sub">${e.freq==='mensal'&&a!==Number(e.value)?fmt(e.value)+'/mês':''}</div>
+          <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px"><button class="ghost" style="padding:3px 10px;font-size:11.5px" onclick="finEditExp('${esc(e.id)}')">Editar</button>${e.freq==='mensal'&&!e.end?`<button class="ghost" style="padding:3px 10px;font-size:11.5px" onclick="finEndExp('${esc(e.id)}')">Parar</button>`:''}<button class="ghost" style="padding:3px 10px;font-size:11.5px;color:var(--red)" onclick="finDelExp('${esc(e.id)}')">✕</button></div></div></div>`).join('') : '<div class="hint">Nenhuma despesa neste período.</div>'}
+    </div>`;
+}
+function finExpForm(e, campaignOnly){
+  e = e || { date: new Date(Date.now()-3*3600e3).toISOString().slice(0,10), cat: campaignOnly ? 'campanha' : 'campanha', desc:'', value:'', freq:'unica', end:'', coupon:'' };
+  const ambCodes = (AMBD && AMBD.program && AMBD.program.ambassadors || []).map(a=>a.code);
+  return `<div class="nv-grid">
+    <div><label>Data</label><input class="field" type="date" id="feDate" value="${esc(e.date||'')}"></div>
+    <div><label>Categoria</label><select class="field" id="feCat" onchange="document.getElementById('feCpWrap').style.display=this.value==='campanha'?'':'none'">${FIN_CATS.map(([k,l])=>`<option value="${k}" ${e.cat===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="full"><label>Descrição</label><input class="field" id="feDesc" value="${esc(e.desc||'')}" placeholder="${campaignOnly?'Ex.: Vídeo do Snow anti-fogos':'Ex.: Cloudflare, Claude, anúncio Instagram...'}"></div>
+    <div><label>Valor (R$)</label><input class="field" id="feVal" inputmode="decimal" value="${e.value===''?'':String(e.value).replace('.',',')}" placeholder="0,00"></div>
+    <div><label>Frequência</label><select class="field" id="feFreq" onchange="document.getElementById('feEndWrap').style.display=this.value==='mensal'?'':'none'"><option value="unica" ${e.freq!=='mensal'?'selected':''}>Uma vez</option><option value="mensal" ${e.freq==='mensal'?'selected':''}>Todo mês (fixo)</option></select></div>
+    <div id="feEndWrap" style="${e.freq==='mensal'?'':'display:none'}"><label>Até (mês, opcional)</label><input class="field" type="month" id="feEnd" value="${esc(e.end||'')}"></div>
+    <div id="feCpWrap" style="${e.cat==='campanha'?'':'display:none'}"><label>Cupom da campanha (opcional)</label><input class="field" id="feCp" list="feAmb" value="${esc(e.coupon||'')}" placeholder="Ex.: SNOW10"><datalist id="feAmb">${ambCodes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+  </div>
+  <div class="btnrow"><button class="btn" onclick="finAddExp('${esc(e.id||'')}')">${e.id?'💾 Salvar':'➕ Adicionar'}</button>${e.id?'<button class="btn line" onclick="closeDetail()">Cancelar</button>':''}</div>
+  ${(campaignOnly||e.cat==='campanha')?'<div class="hint" style="margin-top:6px">Com o cupom, o painel mostra quanto essa campanha trouxe de vendas.</div>':''}`;
+}
+async function finAddExp(id){
+  const val = r2(num(document.getElementById('feVal').value));
+  const desc = document.getElementById('feDesc').value.trim();
+  if(!desc || !(val > 0)){ alert('Preencha a descrição e o valor.'); return; }
+  const e = { id: id || finId(), date: document.getElementById('feDate').value || '', cat: document.getElementById('feCat').value, desc, value: val,
+    freq: document.getElementById('feFreq').value, end: document.getElementById('feFreq').value==='mensal' ? (document.getElementById('feEnd').value || '') : '',
+    coupon: document.getElementById('feCat').value==='campanha' ? (document.getElementById('feCp').value||'').trim().toUpperCase() : '' };
+  const i = FIN.expenses.findIndex(x => x.id === e.id);
+  if(i >= 0) FIN.expenses[i] = e; else FIN.expenses.push(e);
+  if(await finSave(id ? 'Despesa salva ✓' : 'Despesa adicionada ✓')){ if(id) closeDetail(); finRender(); }
+}
+function finEditExp(id){
+  const e = FIN.expenses.find(x => x.id === id); if(!e) return;
+  document.getElementById('detail').innerHTML = `<div class="d-top"><h2>✏️ Editar despesa</h2><button class="x" onclick="closeDetail()">✕</button></div><div class="card">${finExpForm(e)}</div>`;
+  document.getElementById('ov').classList.add('show');
+}
+async function finEndExp(id){ const e = FIN.expenses.find(x => x.id === id); if(!e) return; e.end = ymNow(); if(await finSave('Esse gasto para de contar depois deste mês ✓')) finRender(); }
+async function finDelExp(id){ if(!confirm('Apagar esta despesa?')) return; FIN.expenses = FIN.expenses.filter(x => x.id !== id); if(await finSave('Apagada ✓')) finRender(); }
+
+// ---------- campanhas ----------
+function finCampaignsHTML(){
+  const camps = {};
+  FIN.expenses.filter(e => e.cat === 'campanha').forEach(e => {
+    const k = e.desc.trim().toLowerCase(); const c = camps[k] || (camps[k] = { name:e.desc, spent:0, coupons:new Set(), start:null });
+    c.spent += expAmount(e, finMonths('tudo')); if(e.coupon) c.coupons.add(e.coupon);
+    const d = e.date || ''; if(!c.start || d < c.start) c.start = d;
+  });
+  const sales = finAllSales();
+  const rows = Object.values(camps).map(c => {
+    const ss = sales.filter(s => s.coupon && c.coupons.has(String(s.coupon).toUpperCase()) && (!c.start || String(s.date||'').slice(0,10) >= c.start));
+    const rev = r2(ss.reduce((t,s)=>t+s.revenue,0)), prof = r2(ss.reduce((t,s)=>t+s.profit,0));
+    return Object.assign(c, { n: ss.length, rev, prof, ret: r2(prof - c.spent) });
+  }).sort((a,b) => String(b.start||'').localeCompare(String(a.start||'')));
+  return `<div class="card"><h3>➕ Registrar gasto com campanha</h3>${finExpForm(null, true)}</div>
+    ${rows.length ? rows.map(c => `<div class="card"><h3>📣 ${esc(c.name)} <span class="o-sub">${c.start?'desde '+dDay(c.start):''}</span></h3>
+      <div class="stats" style="margin-bottom:6px">
+        <div class="stat"><div class="num">${fmt(c.spent)}</div><div class="lbl">Investido</div></div>
+        <div class="stat"><div class="num">${c.coupons.size ? c.n : '—'}</div><div class="lbl">Vendas com ${c.coupons.size ? [...c.coupons].join(', ') : 'cupom (cadastre o cupom)'}</div></div>
+        <div class="stat"><div class="num">${c.coupons.size ? fmt(c.rev) : '—'}</div><div class="lbl">Faturamento trazido</div></div>
+        <div class="stat ${c.ret<0?'warn':''}"><div class="num" style="${c.ret>=0?'color:var(--green)':''}">${c.coupons.size ? fmt(c.ret) : '—'}</div><div class="lbl">Lucro das vendas − investido</div></div>
+      </div>
+      ${c.coupons.size ? `<div class="hint">${c.ret>=0 ? '✅ A campanha já se pagou.' : `Faltam ${fmt(-c.ret)} de lucro para ela se pagar.`} Conta só as vendas com o cupom; quem comprou sem cupom não aparece aqui.</div>` : '<div class="hint">Edite o gasto da campanha em “Despesas” e coloque o cupom (ex.: SNOW10) para ver o retorno.</div>'}
+    </div>`).join('') : '<div class="empty">Nenhuma campanha registrada ainda.</div>'}`;
+}
+
+// ---------- embalagens ----------
+function matUsed(m){ let u = 0; finAllSales().forEach(s => { u += Number((s.pack||{})[m.id])||0; }); return u; }
+function matLeft(m){ return (Number(m.qty)||0) - matUsed(m); }
+function finMaterialsHTML(){
+  const def = FIN.settings.packDefault || {};
+  return `<div class="card"><h3>🎁 Materiais</h3>
+    ${FIN.materials.length ? `<table class="it"><thead><tr><th>Material</th><th class="r">Custo un.</th><th class="r">Comprou</th><th class="r">Usou</th><th class="r">Tem</th><th></th></tr></thead><tbody>
+      ${FIN.materials.map(m => { const left = matLeft(m), low = Number(m.qty) > 0 && left <= Math.max(1, Number(m.qty)*0.2);
+        return `<tr><td>${esc(m.name)}</td><td class="r">${fmt(matUnit(m))}</td><td class="r">${m.qty||0}</td><td class="r">${matUsed(m)}</td><td class="r" style="font-weight:700;color:${left<=0?'var(--red)':low?'#C77A00':'var(--ink)'}">${left}</td>
+          <td class="r" style="white-space:nowrap"><button class="ghost" style="padding:3px 9px;font-size:11.5px" onclick="finBuyMat('${esc(m.id)}')">Comprei mais</button> <button class="ghost" style="padding:3px 9px;font-size:11.5px" onclick="finEditMat('${esc(m.id)}')">Editar</button></td></tr>`; }).join('')}
+      </tbody></table>` : '<div class="hint">Nenhum material cadastrado.</div>'}
+    <div class="btnrow"><button class="btn line" onclick="finEditMat('')">➕ Novo material</button></div></div>
+    <div class="card"><h3>📦 Kit padrão de cada pedido</h3>
+      <div class="hint" style="margin-bottom:6px">O que normalmente vai em cada pedido. Entra sozinho no custo das vendas novas (dá para mudar em cada venda, em “Lucro por venda”).</div>
+      ${FIN.materials.length ? `<div class="nv-grid">${FIN.materials.map(m => `<div><label>${esc(m.name)}</label><input class="field" type="number" min="0" step="1" data-def="${esc(m.id)}" value="${def[m.id]||''}" placeholder="0"></div>`).join('')}</div>
+      <div class="btnrow"><button class="btn" onclick="finSaveDefault()">💾 Salvar kit padrão</button><span class="hint" style="align-self:center">Custo do kit: <b>${fmt(packCost(def))}</b> por pedido</span></div>` : ''}
+    </div>`;
+}
+async function finSaveDefault(){
+  const d = {}; document.querySelectorAll('[data-def]').forEach(el => { const q = parseInt(el.value,10); if(q > 0) d[el.dataset.def] = q; });
+  FIN.settings.packDefault = d; if(!FIN.settings.packSince) FIN.settings.packSince = new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
+  if(await finSave('Kit padrão salvo ✓')) finRender();
+}
+function finEditMat(id){
+  const m = FIN.materials.find(x => x.id === id) || { id:'', name:'', unit:'unidade', paid:'', qty:'' };
+  document.getElementById('detail').innerHTML = `<div class="d-top"><h2>${id?'✏️ Editar material':'➕ Novo material'}</h2><button class="x" onclick="closeDetail()">✕</button></div>
+    <div class="card"><div class="nv-grid">
+      <div class="full"><label>Nome</label><input class="field" id="fmName" value="${esc(m.name)}" placeholder="Ex.: Sacola P roxa 22×17×9"></div>
+      <div><label>Total pago (R$)</label><input class="field" id="fmPaid" inputmode="decimal" value="${m.paid===''?'':String(m.paid).replace('.',',')}"></div>
+      <div><label>Quantidade comprada</label><input class="field" id="fmQty" type="number" min="0" value="${m.qty}"></div>
+      <div><label>Medida</label><input class="field" id="fmUnit" value="${esc(m.unit||'unidade')}"></div>
+    </div>${id?'<div class="hint" style="margin-top:6px">Total pago e quantidade são a soma de todas as compras desse material.</div>':''}
+    <div class="btnrow"><button class="btn" onclick="finSaveMat('${esc(id)}')">💾 Salvar</button>${id?`<button class="btn red" onclick="finDelMat('${esc(id)}')">Apagar</button>`:''}</div></div>`;
+  document.getElementById('ov').classList.add('show');
+}
+async function finSaveMat(id){
+  const name = document.getElementById('fmName').value.trim(); if(!name){ alert('Coloque o nome.'); return; }
+  const paid = r2(num(document.getElementById('fmPaid').value)), qty = parseInt(document.getElementById('fmQty').value,10) || 0, unit = document.getElementById('fmUnit').value.trim() || 'unidade';
+  let m = FIN.materials.find(x => x.id === id);
+  if(m){ Object.assign(m, { name, paid, qty, unit }); }
+  else { m = { id: finId(), name, paid, qty, unit, buys: paid ? [{ date: new Date(Date.now()-3*3600e3).toISOString().slice(0,10), qty, paid }] : [] }; FIN.materials.push(m); }
+  if(await finSave('Material salvo ✓')){ closeDetail(); finRender(); }
+}
+async function finDelMat(id){
+  if(!confirm('Apagar este material? Ele sai também do custo das vendas em que foi usado.')) return;
+  FIN.materials = FIN.materials.filter(x => x.id !== id);
+  if(await finSave('Apagado ✓')){ closeDetail(); finRender(); }
+}
+async function finBuyMat(id){
+  const m = FIN.materials.find(x => x.id === id); if(!m) return;
+  const q = parseInt(prompt('Quantas unidades de "' + m.name + '" você comprou?') || '', 10); if(!(q > 0)) return;
+  const p = r2(num(prompt('Quanto pagou no total por essas ' + q + ' unidades? (R$)') || '')); if(!(p > 0)) return;
+  m.qty = (Number(m.qty)||0) + q; m.paid = r2((Number(m.paid)||0) + p);
+  m.buys = m.buys || []; m.buys.push({ date: new Date(Date.now()-3*3600e3).toISOString().slice(0,10), qty: q, paid: p });
+  if(await finSave('Compra registrada ✓')) finRender();
+}
+
+// ---------- custos dos produtos ----------
+function finCostsHTML(){
+  const list = pAll().filter(p => !p.preorder && !p.hidden).map(p => ({ p, c: finCost(p.id), pix: Number((p.variants[0]||{}).pix) || Number((p.variants[0]||{}).cartao) || 0 }))
+    .sort((a,b) => ((b.c==null) - (a.c==null)) || String(a.p.name).localeCompare(String(b.p.name),'pt-BR'));
+  const missing = list.filter(x => x.c == null).length;
+  const stockVal = r2(list.reduce((t,x) => t + (x.c||0) * Math.max(0,x.p.stock), 0));
+  const stockRev = r2(list.reduce((t,x) => t + x.pix * Math.max(0,x.p.stock), 0));
+  return `<div class="stats">
+      <div class="stat ${missing?'warn':''}"><div class="num">${missing}</div><div class="lbl">Produtos sem custo</div></div>
+      <div class="stat"><div class="num">${fmt(stockVal)}</div><div class="lbl">Estoque a preço de custo</div></div>
+      <div class="stat"><div class="num">${fmt(stockRev)}</div><div class="lbl">Se vender todo o estoque no Pix</div></div>
+    </div>
+    <div class="card"><h3>🏷️ Custo de cada produto <button class="btn" onclick="finSaveCosts()">💾 Salvar custos</button></h3>
+      <div class="hint" style="margin-bottom:8px">Custo por unidade, já com o frete da compra. É só seu: não aparece no site. Margem = quanto sobra do preço no Pix depois do custo do produto (antes de embalagem, frete e taxas).</div>
+      <table class="it"><thead><tr><th>Produto</th><th class="r">Estoque</th><th class="r">Pix</th><th class="r">Custo (R$)</th><th class="r">Margem</th></tr></thead><tbody>
+      ${list.map(({p,c,pix}) => { const v = FIN_COST_DIRTY[p.id] != null ? FIN_COST_DIRTY[p.id] : c; const mg = v != null && pix ? (pix - v)/pix : null;
+        return `<tr style="${c==null?'background:#FFF8EC':''}"><td>${esc(p.name)}</td><td class="r">${p.soon?'chegando':p.stock}</td><td class="r">${fmt(pix)}</td>
+          <td class="r"><input style="width:84px;padding:5px 7px;border-radius:8px;border:1.5px solid var(--line);text-align:right" inputmode="decimal" value="${v==null?'':String(v).replace('.',',')}" placeholder="—" onchange="FIN_COST_DIRTY[${p.id}]=this.value.trim()===''?null:r2(num(this.value))"></td>
+          <td class="r" style="font-weight:700;color:${mg==null?'var(--ink-soft)':mg<0.25?'var(--red)':'var(--green)'}">${mg==null?'—':pct(mg)}</td></tr>`; }).join('')}
+      </tbody></table>
+      <div class="btnrow"><button class="btn" onclick="finSaveCosts()">💾 Salvar custos</button></div></div>`;
+}
+async function finSaveCosts(){
+  const ks = Object.keys(FIN_COST_DIRTY); if(!ks.length){ toast('Nada mudou'); return; }
+  ks.forEach(id => { const v = FIN_COST_DIRTY[id]; if(v == null) delete FIN.costs[id]; else FIN.costs[id] = v; });
+  if(await finSave(ks.length + ' custo' + (ks.length>1?'s':'') + ' salvo' + (ks.length>1?'s':'') + ' ✓')){ FIN_COST_DIRTY = {}; finRender(); }
+}
+
+// ---------- caixa e estoque ----------
+function finCashHTML(){
+  const all = finTotals(finMonths('tudo'));
+  const goods = r2(FIN.purchases.reduce((t,p)=>t+(Number(p.value)||0),0));
+  const mats = r2(FIN.materials.reduce((t,m)=>t+(Number(m.paid)||0),0));
+  const invested = r2(goods + mats + all.exp);
+  const received = r2(all.revenue - all.fee - all.comm - all.ship - all.extra);
+  const saldo = r2(received - invested);
+  const prods = pAll().filter(p => !p.preorder && !p.hidden);
+  const stockCost = r2(prods.reduce((t,p)=>t+(finCost(p.id)||0)*Math.max(0,p.stock),0));
+  const stockRev = r2(prods.reduce((t,p)=>t+(Number((p.variants[0]||{}).pix)||0)*Math.max(0,p.stock),0));
+  const margin = all.revenue ? all.profit/all.revenue : 0;
+  return `<div class="card"><h3>🏦 Dinheiro de verdade (desde o começo)</h3>
+      <div class="sum" style="margin-top:0">
+        <div><span>Mercadorias compradas</span><span>${fmt(goods)}</span></div>
+        <div><span>Embalagens e brindes comprados</span><span>${fmt(mats)}</span></div>
+        <div><span>Despesas (site, publicidade, campanhas...)</span><span>${fmt(all.exp)}</span></div>
+        <div style="font-weight:700"><span>Total que saiu do seu bolso</span><span>${fmt(invested)}</span></div>
+        <div style="margin-top:6px"><span>Recebido das vendas (já sem taxas, comissões e frete)</span><span>${fmt(received)}</span></div>
+        <div class="tot"><span>${saldo>=0?'Saldo positivo':'Falta recuperar'}</span><span style="color:${saldo>=0?'var(--green)':'var(--red)'}">${fmt(Math.abs(saldo))}</span></div>
+      </div>
+      <div class="hint" style="margin-top:6px">Ainda tem <b>${fmt(stockCost)}</b> em produtos parados no estoque (a preço de custo). Vendendo tudo no Pix, entram cerca de <b>${fmt(stockRev)}</b>.${saldo<0&&margin>0?` Com a sua margem média (${pct(margin)}), faltam uns <b>${fmt(-saldo/margin)}</b> em vendas para recuperar tudo o que investiu.`:''}</div></div>
+    <div class="card"><h3>📦 Compras de mercadoria · ${fmt(goods)}</h3>
+      <div class="nv-grid">
+        <div><label>Data</label><input class="field" type="date" id="fpDate" value="${new Date(Date.now()-3*3600e3).toISOString().slice(0,10)}"></div>
+        <div><label>Fornecedor</label><input class="field" id="fpSup" placeholder="Ex.: LUV, Lumare, Be Pets"></div>
+        <div class="full"><label>O que comprou</label><input class="field" id="fpDesc" placeholder="Ex.: 20 patês + 10 cascos (com frete)"></div>
+        <div><label>Valor total com frete (R$)</label><input class="field" id="fpVal" inputmode="decimal" placeholder="0,00"></div>
+      </div>
+      <div class="btnrow"><button class="btn" onclick="finAddBuy()">➕ Adicionar compra</button></div>
+      <div class="hint" style="margin-top:4px">Depois de lançar a compra, atualize o estoque em “Produtos e estoque” e o custo em “Custos dos produtos”.</div>
+      <div style="margin-top:10px">${FIN.purchases.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(p => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid var(--line)"><span>${p.date?dDay(p.date):'—'} · <b>${esc(p.supplier||'')}</b> ${esc(p.desc||'')}</span><span style="white-space:nowrap"><b>${fmt(p.value)}</b> <button class="ghost" style="padding:2px 8px;font-size:11px;color:var(--red)" onclick="finDelBuy('${esc(p.id)}')">✕</button></span></div>`).join('')}</div>
+    </div>`;
+}
+async function finAddBuy(){
+  const value = r2(num(document.getElementById('fpVal').value)); if(!(value > 0)){ alert('Coloque o valor.'); return; }
+  FIN.purchases.push({ id: finId(), date: document.getElementById('fpDate').value, supplier: document.getElementById('fpSup').value.trim(), desc: document.getElementById('fpDesc').value.trim(), value });
+  if(await finSave('Compra adicionada ✓')) finRender();
+}
+async function finDelBuy(id){ if(!confirm('Apagar esta compra?')) return; FIN.purchases = FIN.purchases.filter(p => p.id !== id); if(await finSave('Apagada ✓')) finRender(); }
+
+// ---------- ajustes, importar e cópia de segurança ----------
+function finConfigHTML(){
+  return `<div class="card"><h3>⚙️ Ajustes</h3>
+      <div class="nv-grid"><div><label>Taxa do cartão (%)</label><input class="field" id="fcFee" inputmode="decimal" value="${String(r2((Number(FIN.settings.cardFee)||0)*100)).replace('.',',')}"></div></div>
+      <div class="hint" style="margin-top:4px">Usada nas vendas no cartão e por link de pagamento. Hoje: InfinitePay 4x sem juros.</div>
+      <div class="btnrow"><button class="btn" onclick="finSaveCfg()">💾 Salvar</button></div></div>
+    <div class="card"><h3>📥 Trazer dados da planilha</h3>
+      <div class="hint">Escolha o arquivo <b>bielyy-financeiro-importar.json</b> que eu preparei a partir da sua planilha. Ele traz os custos dos produtos, as vendas antigas, as despesas, as embalagens e as compras de mercadoria.${FIN.importedAt?`<br><b>Já importado em ${dt(FIN.importedAt)}.</b> Importar de novo troca os dados que vieram da planilha (o que você lançou no painel continua).`:''}</div>
+      <div class="btnrow"><label class="btn line" style="cursor:pointer">📂 Escolher arquivo<input type="file" accept=".json,application/json" style="display:none" onchange="finImport(this)"></label></div></div>
+    <div class="card"><h3>💾 Cópia de segurança</h3>
+      <div class="hint">Baixa tudo do financeiro num arquivo, para guardar.</div>
+      <div class="btnrow"><button class="btn line" onclick="finBackup()">⬇ Baixar cópia</button></div></div>`;
+}
+async function finSaveCfg(){ FIN.settings.cardFee = r2(num(document.getElementById('fcFee').value))/100; if(await finSave('Ajustes salvos ✓')) finRender(); }
+function finBackup(){
+  const blob = new Blob([JSON.stringify(FIN, null, 1)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bielyy-financeiro-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function finImport(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch(e){ alert('Esse arquivo não é o da importação.'); return; }
+  if(!d || d.kind !== 'bielyy-financeiro-importar'){ alert('Esse arquivo não é o da importação.'); return; }
+  const n = `${Object.keys(d.costs||{}).length} custos de produtos, ${(d.legacy||[]).length} vendas antigas, ${(d.expenses||[]).length} despesas, ${(d.materials||[]).length} embalagens e ${(d.purchases||[]).length} compras de mercadoria`;
+  if(!confirm('Importar ' + n + '?')) return;
+  FIN.costs = Object.assign({}, d.costs || {}, FIN.costs); // o que você já cadastrou no painel continua valendo
+  const mine = arr => (arr||[]).filter(x => !x.fromSheet);
+  // embalagens: troca as da planilha (mesmo id) e mantém as novas
+  const mats = (d.materials||[]).map(m => Object.assign({}, m, { fromSheet:true }));
+  FIN.materials = [...mats, ...FIN.materials.filter(m => !m.fromSheet && !mats.some(x => x.id === m.id))];
+  FIN.legacy = [...(d.legacy||[]).map(x => Object.assign({}, x, { fromSheet:true })), ...mine(FIN.legacy)];
+  FIN.expenses = [...(d.expenses||[]).map(x => Object.assign({}, x, { fromSheet:true })), ...mine(FIN.expenses)];
+  FIN.purchases = [...(d.purchases||[]).map(x => Object.assign({}, x, { fromSheet:true })), ...mine(FIN.purchases)];
+  FIN.settings = Object.assign({}, FIN.settings, d.settings || {});
+  FIN.importedAt = new Date().toISOString();
+  inp.value = '';
+  if(await finSave('Planilha importada ✓')){ FIN_PER = 'tudo'; FIN_VIEW = 'pedidos'; finRender(); }
+}
+
 /* ============ produtos e estoque ============ */
 let CAT_BASE = null;     // catálogo original do site (lido do index.html)
 let CAT_IMG = {};
@@ -1263,6 +2162,8 @@ async function loadProducts(force){
     if(fresh && (!CAT_DOC || !(Number(CAT_DOC.v) > Number(fresh.v||0)))) CAT_DOC = fresh;
   } catch(e){}
   CAT_DOC.products = CAT_DOC.products || {}; CAT_DOC.added = CAT_DOC.added || {}; CAT_DOC.kits = CAT_DOC.kits || {};
+  // custos dos produtos (ficam no financeiro, só para você)
+  if(!FIN){ try { const d = await api('finance', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op:'get' }) }); if(d && d.success) FIN = d.doc; } catch(e){ if(e.message==='senha') throw e; } }
   renderProducts();
 }
 function pAll(){
@@ -1280,7 +2181,7 @@ function pAll(){
     const out = !preorder && (soldOut || stock<=0);
     return { id:b.id, added, b, o, preorder, stock, sold:Number(o.sold)||0, variants,
       name: o.name || b.name, desc: (o.desc!=null && o.desc!=='') ? o.desc : (b.desc||''), brand: o.brand || b.brand, category: o.category || b.category,
-      photo: o.photo || b.photo, photos: (o.photos || b.photos || []).filter(Boolean), hidden: !!o.hidden, soldOut, soon, out, cost: o.cost || null, changed: Object.keys(o).length>0 };
+      photo: o.photo || b.photo, photos: (o.photos || b.photos || []).filter(Boolean), hidden: !!o.hidden, soldOut, soon, out, cost: (typeof finCost === 'function' && FIN ? finCost(b.id) : null) ?? (o.cost || null), changed: Object.keys(o).length>0 };
   });
 }
 const STOCK_COUNT = { date: "28/10/2026", key: "2026-10-28", items: [[2,1],[3,2],[4,1],[7,1],[8,1],[9,1],[10,2],[11,2],[12,1],[13,2],[14,1],[15,2],[17,1],[19,1],[20,1],[21,1],[23,11],[24,2],[25,6],[27,3],[28,6],[30,6],[32,2],[34,1],[35,1],[36,1],[38,1],[39,1],[40,1],[41,2],[42,1],[43,1],[44,1],[45,2],[50,2],[52,2],[63,2],[64,4],[65,4],[66,5],[1010,2,1],[1012,1,1],[1016,1,1],[70,3,1],[71,5,1]] }; // [id, quantidade contada, 1 = acabou de chegar (ativar)]
@@ -1719,7 +2620,7 @@ async function peSave(){
   variants.forEach(v=>{ if(!(v.pix>0)) v.pix = v.cartao; });
   const preorder = val('peType')==='encomenda';
   const patch = { name: val('peName').trim(), brand: val('peBrand').trim(), category: val('peCat').trim(), desc: val('peDesc').trim(), preorder, variants };
-  const cost = parseFloat(String(val('peCost')).replace(',','.')); if(cost>0) patch.cost = cost;
+  const cost = parseFloat(String(val('peCost')).replace(',','.')); // o custo fica no financeiro (só seu, não vai para o site)
   if(!preorder) patch.stock = Math.max(0, parseInt(val('peStock'))||0);
   const lns = id => val(id).split('\n').map(x => x.trim()).filter(Boolean);
   const story = { t: val('stT').split(',').map(x => x.trim()).filter(Boolean), h: val('stH').trim(), w: val('stW').trim(), b: lns('stB'), u: lns('stU'), c: lns('stC') };
@@ -1733,6 +2634,7 @@ async function peSave(){
     if(PE.id == null){
       const d = await catSave({ op:'add', product: patch, dataUrl: PE.photoData || undefined });
       if(d && d.id) await peSaveExtras(d.id);
+      if(d && d.id && cost > 0) await finSetCost(d.id, cost);
       toast('Produto cadastrado ✓ já está no site');
     } else {
       // só manda o estoque se ele mudou (para não zerar as vendas contadas)
@@ -1741,11 +2643,12 @@ async function peSave(){
       if(cur){ // manda só o que mudou
         const same = (k, v) => JSON.stringify(v) === JSON.stringify(k==='variants' ? cur.variants.map(x=>({label:x.label||'Único', pix:Number(x.pix)||Number(x.cartao), cartao:Number(x.cartao), available:x.available!==false})) : cur[k]);
         ['name','brand','category','desc','preorder','variants','hidden','soldOut','cost'].forEach(k => { if(k in patch && same(k, patch[k])) delete patch[k]; });
-        if(!Object.keys(patch).length && !PE.photoData && !PE.extra.some(Boolean) && !PE.extraDel.some(Boolean)){ closeDetail(); toast('Nada mudou'); return; }
+        if(!Object.keys(patch).length && !PE.photoData && !PE.extra.some(Boolean) && !PE.extraDel.some(Boolean)){ if(cost > 0 && cost !== cur.cost){ await finSetCost(PE.id, cost); toast('Custo salvo ✓'); } else toast('Nada mudou'); closeDetail(); return; }
       }
       if(Object.keys(patch).length) await catSave({ op:'update', id: PE.id, patch });
       if(PE.photoData) await catSave({ op:'photo', id: PE.id, dataUrl: PE.photoData });
       await peSaveExtras(PE.id);
+      if(cost > 0) await finSetCost(PE.id, cost);
       toast('Produto salvo ✓ já está no site');
     }
     closeDetail(); renderProducts();

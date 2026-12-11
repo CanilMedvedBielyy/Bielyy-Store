@@ -2,6 +2,9 @@
 // Ao criar uma função nova, acrescente aqui também.
 import fn_ambassador from '../netlify/functions/ambassador.js';
 import fn_ambassador_admin from '../netlify/functions/ambassador-admin.js';
+import fn_admin_create_order from '../netlify/functions/admin-create-order.js';
+import fn_admin_account from '../netlify/functions/admin-account.js';
+import fn_finance from '../netlify/functions/finance.js';
 import fn_calculate_shipping from '../netlify/functions/calculate-shipping.js';
 import fn_catalog from '../netlify/functions/catalog.js';
 import fn_catalog_save from '../netlify/functions/catalog-save.js';
@@ -36,6 +39,9 @@ import fn_update_user from '../netlify/functions/update-user.js';
 export const FUNCTIONS = {
   'ambassador': fn_ambassador,
   'ambassador-admin': fn_ambassador_admin,
+  'admin-create-order': fn_admin_create_order,
+  'admin-account': fn_admin_account,
+  'finance': fn_finance,
   'calculate-shipping': fn_calculate_shipping,
   'catalog': fn_catalog,
   'catalog-save': fn_catalog_save,

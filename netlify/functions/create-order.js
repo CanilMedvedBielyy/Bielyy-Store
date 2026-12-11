@@ -8,6 +8,7 @@ const { readToken } = require('../lib/session');
 const { notifyOrder } = require('../lib/mailer');
 const { syncOrderStock } = require('../lib/catalog');
 const { checkOrder } = require('../lib/ambassadors');
+const { saveAddress } = require('../lib/accounts');
 
 const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const cpfOk = (v) => {
@@ -144,6 +145,7 @@ exports.handler = async function (event) {
       await notifyOrder(order, 'recebido'); // e-mail "recebemos seu pedido" para a cliente
     }
     await store.setJSON(orderNsu, order);
+    await saveAddress(event, order.accountEmail, order.address); // endereço salvo para a próxima compra
     return { statusCode: 200, body: JSON.stringify({ success: true, order_nsu: orderNsu }) };
   } catch (err) {
     console.error('Erro ao salvar pedido:', err);

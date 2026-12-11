@@ -26,7 +26,7 @@ exports.handler = async function (event) {
       const { blobs } = await us.list();
       users = (await Promise.all(blobs.map(b => us.get(b.key, { type: 'json' }))))
         .filter(Boolean)
-        .map(u => ({ name: u.name || '', email: u.email || '', phone: u.phone || '', createdAt: u.createdAt || null }));
+        .map(u => ({ name: u.name || '', email: u.email || '', phone: u.phone || '', createdAt: u.createdAt || null, address: u.address || null, createdByStore: !!u.createdByStore, hasPassword: !!u.passwordHash }));
     } catch (e) { console.error('users:', e); }
     users.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     return {

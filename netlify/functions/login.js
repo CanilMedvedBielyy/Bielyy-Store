@@ -78,7 +78,7 @@ async function resetPassword(body, event) {
   await users.setJSON(rec.email, Object.assign({}, user, { salt, passwordHash: hashPassword(password, salt), migrated: false, passwordSetAt: new Date().toISOString() }));
   await resets.delete(key);
   const t = await createToken(rec.email, event);
-  return reply(200, { success: true, token: t, user: { name: user.name, email: user.email || rec.email, phone: user.phone || '' } });
+  return reply(200, { success: true, token: t, user: { name: user.name, email: user.email || rec.email, phone: user.phone || '', address: user.address || null } });
 }
 
 exports.handler = async function (event) {
@@ -113,6 +113,9 @@ exports.handler = async function (event) {
     const user = await store.get(email, { type: 'json' });
 
     const wrong = { statusCode: 401, body: JSON.stringify({ error: 'E-mail ou senha incorretos' }) };
+    if (user && user.createdByStore && !user.passwordHash) {
+      return { statusCode: 401, body: JSON.stringify({ error: 'Sua conta já foi criada pela Bielyy Store 💜 Para entrar pela primeira vez, clique em "Criar conta" e use este mesmo e-mail' + (user.phone ? ' e o seu WhatsApp' : '') + ': você cria a sua senha e já encontra seus pedidos e seu endereço salvos.' }) };
+    }
     if (user && user.migrated && !user.passwordHash) {
       return { statusCode: 401, body: JSON.stringify({ error: 'Atualizamos o site da Bielyy Store 💜 Para entrar, clique em "Criar conta" e use o mesmo e-mail e telefone: você cria uma senha nova e seus pedidos continuam aqui.' }) };
     }
@@ -123,7 +126,7 @@ exports.handler = async function (event) {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return wrong;
 
     const token = await createToken(email, event);
-    return { statusCode: 200, body: JSON.stringify({ success: true, token, user: { name: user.name, email: user.email, phone: user.phone || '' } }) };
+    return { statusCode: 200, body: JSON.stringify({ success: true, token, user: { name: user.name, email: user.email, phone: user.phone || '', address: user.address || null } }) };
   } catch (err) {
     console.error('Erro no login:', err);
     return { statusCode: 500, body: JSON.stringify({ error: 'Erro ao entrar. Tenta de novo em instantes.' }) };
