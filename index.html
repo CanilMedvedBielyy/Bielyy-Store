@@ -2639,18 +2639,21 @@ KIT_DEFS.push({ id: 9011, emoji: '⚡', name: 'Kit Fase Adolescente', color: '#F
 KIT_DEFS.push({ id: 9013, emoji: '🎆', name: 'Kit Virada Tranquila', color: '#EDE7FF', sizes: ['P','M','G'], soon: true,
     tags: ['Fogos de artifício','Lamber acalma','Fim de ano'],
     hook: 'Para o seu cão atravessar os fogos de fim de ano calmo, ocupado e longe do medo.',
-    why: 'Montado com o que veterinários comportamentalistas e adestradores mais recomendam para os fogos: lamber e roer acalmam. O lambedor LickiMat com patê natural LUV mantém o cão lambendo devagar durante os estouros, o Kong recheado e congelado (nos kits PP, M e G) vira uma atividade longa, os mastigáveis naturais gastam a tensão e o petisco de recompensa serve para dar um a cada estouro, ensinando que barulho = coisa boa. Cada tamanho foi pensado para a boca e a força do seu cão, e você escolhe o LickiMat e o petisco LUV preferido dele.',
-    how: [ 'Alguns dias antes: deixe o cão conhecer os petiscos, o lambedor e o Kong.', 'No dia, de manhã: espalhe o patê no LickiMat, recheie o Kong e congele os dois.', 'Antes de escurecer: passeie (sempre de guia) e dê a comida, para ele estar cansado e alimentado.', 'Prepare um cantinho fechado, longe das janelas, com as cortinas fechadas e música ou TV ligada.', 'Quando os fogos começarem: ofereça o lambedor e o Kong, e dê um pedacinho do petisco a cada estouro.', 'Pode acolher o seu cão com calma: isso não reforça o medo.', 'Se ele tem pânico de fogos, converse com o veterinário com antecedência.' ],
-    // PICK0 = o LickiMat escolhido; PICK1 = o petisco LUV de recompensa escolhido
+    why: 'Montado com o que veterinários comportamentalistas e adestradores mais recomendam para os fogos: lamber e roer acalmam. O lambedor LickiMat com patê natural LUV mantém o cão lambendo devagar durante os estouros, o Kong recheado e congelado (ou o mastigável natural, conforme o porte) vira uma atividade longa e gasta a tensão e o petisco de recompensa serve para dar um a cada estouro, ensinando que barulho = coisa boa. São 4 itens em todos os portes: primeiro você escolhe o tamanho do seu cão e depois as opções certas para ele (brinquedo ou mastigável do porte, LickiMat e o petisco LUV preferido).',
+    how: [ 'Alguns dias antes: deixe o cão conhecer os petiscos, o lambedor e o Kong.', 'No dia, de manhã: espalhe o patê no LickiMat, recheie o Kong (se escolheu um) e congele.', 'Antes de escurecer: passeie (sempre de guia) e dê a comida, para ele estar cansado e alimentado.', 'Prepare um cantinho fechado, longe das janelas, com as cortinas fechadas e música ou TV ligada.', 'Quando os fogos começarem: ofereça o lambedor e o Kong ou o mastigável, e dê um pedacinho do petisco a cada estouro.', 'Pode acolher o seu cão com calma: isso não reforça o medo.', 'Se ele tem pânico de fogos, converse com o veterinário com antecedência.' ],
+    // 4 itens em todos os portes: PICK0 = brinquedo ou mastigável do porte (só aparecem as opções do tamanho escolhido),
+    // PICK1 = o LickiMat escolhido, o patê LUV, PICK2 = o petisco LUV de recompensa escolhido
     picks: [
+      { label: 'Escolha o brinquedo ou mastigável do porte', ids: [72,3,73,27,25,70,30] },
       { label: 'Escolha o seu LickiMat', ids: [95,90,84,85,86] },
       { label: 'Escolha o petisco LUV de recompensa', ids: [28,24,71,1010] }
     ],
-    names: { 28:'Manjubinha', 24:'Torresminho', 71:'Cookie de Pato', 1010:'Hamburguinho Bovino' },
-    variants: [ { label: 'PP · mini (até 3 kg: Chihuahua, Spitz anão)', items: [[72,1],['PICK0',1],[23,1],['PICK1',1]] },
-                { label: 'P · porte pequeno (3 a 10 kg)', items: [['PICK0',1],[23,1],[27,1],['PICK1',1]] },
-                { label: 'M · porte médio (10 a 25 kg)', items: [[3,1],['PICK0',1],[23,2],[25,1],['PICK1',1]] },
-                { label: 'G · porte grande (acima de 25 kg)', items: [[73,1],['PICK0',1],[23,2],[70,1],[30,1],['PICK1',1]] } ] });
+    names: { 72:'Kong Classic X-Small', 27:'Casco Bovino P (6 un)', 25:'Casco Recheado de Frango (2 un)', 3:'Kong Classic Medium', 73:'Kong Classic Large', 70:'Casco Bovino G (3 un)', 30:'Vergalho Bovino Inteiro',
+             28:'Manjubinha', 24:'Torresminho', 71:'Cookie de Pato', 1010:'Hamburguinho Bovino' },
+    variants: [ { label: 'PP · mini (até 3 kg: Chihuahua, Spitz anão)', exclude: [27,25,3,73,70,30], items: [['PICK0',1],['PICK1',1],[23,1],['PICK2',1]] },
+                { label: 'P · porte pequeno (3 a 10 kg)', exclude: [72,3,73,70,30], items: [['PICK0',1],['PICK1',1],[23,1],['PICK2',1]] },
+                { label: 'M · porte médio (10 a 25 kg)', exclude: [72,27,73,70,30], items: [['PICK0',1],['PICK1',1],[23,1],['PICK2',1]] },
+                { label: 'G · porte grande (acima de 25 kg)', exclude: [72,27,25,3], items: [['PICK0',1],['PICK1',1],[23,1],['PICK2',1]] } ] });
 
 // Kit montado pela cliente: escolhe 1 produto Pet Head + 1 escova Bass e, se quiser, mais 1 produto Pet Head
 KIT_DEFS.push({ id: 9014, emoji: '🪮', name: 'Kit Cuidado com os Pelos', color: '#E6F7F4', sizes: [], s: 'a', cover: 'kit_pelos_capa', coverFit: 'contain', coverBg: '#8F6CC9',
