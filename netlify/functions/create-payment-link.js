@@ -6,6 +6,7 @@ const { cleanStockItems, getDoc } = require('../lib/catalog');
 const { readToken } = require('../lib/session');
 const { notifyOrder } = require('../lib/mailer');
 const { checkOrder } = require('../lib/ambassadors');
+const { checkPrices } = require('../lib/price-guard');
 
 const cpfOk = (v) => {
   const d = String(v || '').replace(/\D/g, '');
@@ -78,6 +79,19 @@ exports.handler = async function (event) {
   const amb = await checkOrder(event, accountEmail, orderDetails.coupon || null, orderDetails.credit).catch(e => { console.error('Erro ao conferir embaixador:', e); return { error: 'Não conseguimos conferir seu crédito agora. Tente de novo.', statusCode: 503 }; });
   if (amb.error) return { statusCode: amb.statusCode || 409, body: JSON.stringify({ error: amb.error, available: amb.available }) };
 
+  // conferência de preço: o valor cobrado no cartão não pode ficar abaixo do preço de verdade do catálogo
+  const charged = payload.items.reduce((t, it) => t + (Math.round(Number(it.price)) || 0) * (Math.max(1, parseInt(it.quantity, 10) || 1)), 0) / 100;
+  const pc = await checkPrices(event, {
+    items: (Array.isArray(orderDetails.itemsDetailed) ? orderDetails.itemsDetailed : []).map(it => ({ productId: it && it.productId, qty: it && it.qty, preorder: !!(it && it.preorder) })),
+    stockItems: orderDetails.stockItems, subtotal: orderDetails.subtotal, total: charged,
+    couponCode: orderDetails.coupon && orderDetails.coupon.code, credit: amb.credit ? amb.credit.amount : 0,
+    shipping: orderDetails.shipping && orderDetails.shipping.price, accountEmail
+  });
+  if (!pc.ok) {
+    console.warn('Link recusado na conferência de preço:', JSON.stringify(Object.assign({ email: accountEmail, charged }, pc)));
+    return { statusCode: 409, body: JSON.stringify({ error: pc.message, priceCheck: true }) };
+  }
+
   try {
     const response = await fetch('https://api.checkout.infinitepay.io/links', {
       method: 'POST',
@@ -113,7 +127,8 @@ exports.handler = async function (event) {
         paymentUrl: data.url || null,
         stockItems: cleanStockItems(orderDetails.stockItems),
         trackStock: true,
-        box: cleanBox(orderDetails.box)
+        box: cleanBox(orderDetails.box),
+        priceCheck: pc.checked ? { list: pc.list, min: pc.minSubtotal, charged } : { skipped: pc.reason || true }
       };
       await notifyOrder(order, 'recebido'); // e-mail "recebemos seu pedido" (com o link para pagar)
       await store.setJSON(payload.order_nsu, order);

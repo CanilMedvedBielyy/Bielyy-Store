@@ -9,6 +9,7 @@ const { notifyOrder } = require('../lib/mailer');
 const { syncOrderStock } = require('../lib/catalog');
 const { checkOrder } = require('../lib/ambassadors');
 const { saveAddress } = require('../lib/accounts');
+const { checkPrices } = require('../lib/price-guard');
 
 const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const cpfOk = (v) => {
@@ -100,6 +101,13 @@ exports.handler = async function (event) {
   // cupom e crédito de embaixador (o crédito é conferido com o saldo de verdade)
   const amb = await checkOrder(event, accountEmail, coupon, b.credit).catch(e => { console.error('Erro ao conferir embaixador:', e); return { error: 'Não conseguimos conferir seu crédito agora. Tente de novo.', statusCode: 503 }; });
   if (amb.error) return { statusCode: amb.statusCode || 409, body: JSON.stringify({ error: amb.error, available: amb.available }) };
+  // conferência de preço: o valor dos produtos não pode ficar abaixo do preço de verdade do catálogo
+  const pc = await checkPrices(event, { items, stockItems: b.stockItems, subtotal: b.subtotal, total: b.total,
+    couponCode: coupon && coupon.code, credit: amb.credit ? amb.credit.amount : 0, shipping: b.shipping && b.shipping.price, accountEmail });
+  if (!pc.ok) {
+    console.warn('Pedido recusado na conferência de preço:', JSON.stringify(Object.assign({ email: accountEmail }, pc)));
+    return { statusCode: 409, body: JSON.stringify({ error: pc.message, priceCheck: true }) };
+  }
   const payCredit = b.paymentMethod === 'credito';
   if (payCredit && (!amb.credit || num(b.total) > 0.01)) {
     return { statusCode: 400, body: JSON.stringify({ error: 'O crédito não cobre o pedido inteiro. Escolha Pix, cartão ou WhatsApp para pagar o restante.' }) };
@@ -128,7 +136,8 @@ exports.handler = async function (event) {
     total: num(b.total),
     stockItems: cleanStockItems(b.stockItems),
     trackStock: true,
-    box: cleanBox(b.box)
+    box: cleanBox(b.box),
+    priceCheck: pc.checked ? { list: pc.list, min: pc.minSubtotal } : { skipped: pc.reason || true }
   };
 
   try {
