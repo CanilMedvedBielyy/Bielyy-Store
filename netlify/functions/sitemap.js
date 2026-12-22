@@ -54,6 +54,7 @@ exports.handler = async function (event) {
       `  <url><loc>${SITE}/</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${SITE}/fale-com-a-gente.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`,
       `  <url><loc>${SITE}/trocas-e-devolucoes.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`,
+      `  <url><loc>${SITE}/politica-de-envio.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`,
       `  <url><loc>${SITE}/termos-de-uso.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>`,
       `  <url><loc>${SITE}/politica-de-privacidade.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>`
     ];

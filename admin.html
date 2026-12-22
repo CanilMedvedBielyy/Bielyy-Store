@@ -1704,7 +1704,7 @@ function finLegacy(l){
   return { key:'L:'+l.id, kind:'planilha', l, date:l.date, ym:ymOfIso(l.date), client:l.client||'Cliente', revenue:r2(l.total), fee:r2(l.fee), shipCost:r2(l.shipCost), productCost:r2(l.productCost), commission:r2(l.commission), pack:l.pack||{}, packCost:pc, extra:Number(l.extra)||0, profit, missing:[], coupon:l.coupon||'' };
 }
 function finAllSales(){
-  return [...ORDERS.filter(o => o._sale).map(finOrder), ...FIN.legacy.map(finLegacy)].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
+  return [...ORDERS.filter(o => o._sale && !((FIN.orders[o.order_nsu] || {}).ignore)).map(finOrder), ...FIN.legacy.map(finLegacy)].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
 }
 // meses do período escolhido
 function finFirstYm(){
@@ -1852,7 +1852,7 @@ function finEditSale(key){
     </div>
     <div class="btnrow"><button class="btn" onclick="finSaveSale('${esc(key)}')">💾 Salvar</button>
       ${!leg && FIN.orders[s.key] ? `<button class="btn line" onclick="finResetSale('${esc(key)}')">Voltar ao automático</button>` : ''}
-      ${leg ? `<button class="btn red" onclick="if(confirm('Apagar esta venda da planilha do financeiro?')) finDelLegacy('${esc(s.l.id)}')">Apagar</button>` : `<button class="btn line" onclick="closeDetail();openDetail('${esc(s.key)}')">Abrir pedido</button>`}</div>`;
+      ${leg ? `<button class="btn red" onclick="if(confirm('Apagar esta venda da planilha do financeiro?')) finDelLegacy('${esc(s.l.id)}')">Apagar</button>` : `<button class="btn line" onclick="closeDetail();openDetail('${esc(s.key)}')">Abrir pedido</button><button class="btn line" onclick="if(confirm('Tirar este pedido do financeiro? Use para pedidos de teste. O pedido continua no painel.')) finIgnoreSale('${esc(s.key)}')">🚫 Não contar (teste)</button>`}</div>`;
   document.getElementById('ov').classList.add('show');
 }
 async function finSaveSale(key){
@@ -1876,6 +1876,7 @@ async function finSaveSale(key){
   }
   if(await finSave('Salvo ✓')){ closeDetail(); finRender(); }
 }
+async function finIgnoreSale(key){ FIN.orders[key] = Object.assign({}, FIN.orders[key] || {}, { ignore:true }); if(await finSave('Pedido tirado do financeiro ✓')){ closeDetail(); finRender(); } }
 async function finResetSale(key){ delete FIN.orders[key]; if(await finSave('Voltou ao automático ✓')){ closeDetail(); finRender(); } }
 async function finDelLegacy(id){ FIN.legacy = FIN.legacy.filter(l => l.id !== id); if(await finSave('Apagada ✓')){ closeDetail(); finRender(); } }
 

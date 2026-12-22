@@ -28,10 +28,13 @@ function readImages(html) {
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
+// Fotos pequenas demais para o Google (menos de 500×500): o feed usa a versão 800×800 da pasta g800
+const FEED_IMG = {"benebone_puppy.jpg": "g800/benebone_puppy.jpg", "chuckit_ultra_2pack.jpg": "g800/chuckit_ultra_2pack.jpg", "fam1.jpg": "g800/fam1.jpg", "fam11.jpg": "g800/fam11.jpg", "fam15.jpg": "g800/fam15.jpg", "fam151.jpg": "g800/fam151.jpg", "fam152.jpg": "g800/fam152.jpg", "fam153.jpg": "g800/fam153.jpg", "fam154.jpg": "g800/fam154.jpg", "fam155.jpg": "g800/fam155.jpg", "fam157.jpg": "g800/fam157.jpg", "fam17.jpg": "g800/fam17.jpg", "fam18.jpg": "g800/fam18.jpg", "fam22.jpg": "g800/fam22.jpg", "fam23.jpg": "g800/fam23.jpg", "fam31.jpg": "g800/fam31.jpg", "fam34new.jpg": "g800/fam34new.jpg", "fam42new.jpg": "g800/fam42new.jpg", "fam44new.jpg": "g800/fam44new.jpg", "fam50.jpg": "g800/fam50.jpg", "fam50new.jpg": "g800/fam50new.jpg", "fam78.jpg": "g800/fam78.jpg", "fam79.jpg": "g800/fam79.jpg", "fam9.jpg": "g800/fam9.jpg", "kong_classic_treats.jpg": "g800/kong_classic_treats.jpg", "kong_cozie_green.jpg": "g800/kong_cozie_green.jpg", "kong_highland_cow_v2.jpg": "g800/kong_highland_cow_v2.jpg", "kong_hippo.jpg": "g800/kong_hippo.jpg", "kong_squeakair_medium.jpg": "g800/kong_squeakair_medium.jpg", "kong_wildknots_brown.jpg": "g800/kong_wildknots_brown.jpg"};
 function photoUrl(key, images) {
   if (!key) return null;
   if (/^p\d+_/.test(key)) return SITE + '/.netlify/functions/product-photo?k=' + encodeURIComponent(key);
-  return images[key] ? SITE + '/' + images[key] : null;
+  const f = images[key] ? String(images[key]).replace(/^\//, '') : null;
+  return f ? SITE + '/' + (FEED_IMG[f] || f) : null;
 }
 
 // Categoria do Google (taxonomia oficial, em inglês)
