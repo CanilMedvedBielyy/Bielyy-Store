@@ -68,9 +68,21 @@ function gaItem(name, f, vi, qty, v){
   bielyyTrack(name, { currency: 'BRL', value: Math.round(price * qty * 100) / 100, items: [{ item_id: String(f.id), item_name: f.name, item_brand: f.brand || '',
     item_category: f.kit ? 'Kits' : (f.category || ''), item_variant: (v.label && v.label !== 'Único') ? v.label : undefined, price: price, quantity: qty }] });
 }
+// Avaliações de clientes do Google: depois da compra, o Google oferece mandar uma pesquisa por e-mail
+function gcrOptIn(nsu){
+  try {
+    var u = (typeof getLoggedInUser === 'function') ? getLoggedInUser() : null;
+    var em = (document.getElementById('ckEmail') || {}).value || localStorage.getItem('bielyy_ck_email') || (u && u.email) || '';
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return;
+    var d = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    window.renderOptIn = function(){ window.gapi.load('surveyoptin', function(){ window.gapi.surveyoptin.render({ merchant_id: 5902468689, order_id: String(nsu), email: em, delivery_country: 'BR', estimated_delivery_date: d }); }); };
+    var sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/platform.js?onload=renderOptIn'; sc.async = true; sc.defer = true; document.head.appendChild(sc);
+  } catch(e){}
+}
 function gaPurchase(nsu, value, items){
   try { var k = 'bielyy_ga_sent', sent = JSON.parse(localStorage.getItem(k) || '[]'); if(sent.indexOf(String(nsu)) > -1) return;
     sent.push(String(nsu)); localStorage.setItem(k, JSON.stringify(sent.slice(-30))); } catch(e){}
+  try { gcrOptIn(nsu); } catch(e){}
   bielyyTrack('purchase', { transaction_id: String(nsu), currency: 'BRL', value: Number(value) || 0,
     items: (items || []).map(function(i){ return { item_id: String(i.productId || ''), item_name: String(i.name || '').split(' (')[0], price: Number(i.unitPrice) || 0, quantity: i.qty || 1 }; }) });
 }
@@ -4812,6 +4824,7 @@ function finalizeOrderNow(){
   const name = document.getElementById('ckName').value || 'Cliente';
   const phone = document.getElementById('ckPhone').value || '';
   const email = document.getElementById('ckEmail').value || '';
+  try { if(email) localStorage.setItem('bielyy_ck_email', email); } catch(e){}
   const cpf = (document.getElementById('ckCpf').value || '').replace(/\D/g,'');
   if(!cpfValid(cpf)){
     pulseToast('Digite um CPF válido: ele é obrigatório para o envio do pedido 🐾');

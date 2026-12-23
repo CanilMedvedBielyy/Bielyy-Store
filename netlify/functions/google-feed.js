@@ -28,6 +28,10 @@ function readImages(html) {
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
+// Código de barras (GTIN) e código do fabricante (MPN) de cada produto, conferidos em lojas dos EUA/Canadá.
+// Com o GTIN o Google liga o produto à pesquisa das pessoas e à comparação de preços.
+const GTIN = {"3": ["035585111216", "T2"], "72": ["035585125008", "T4"], "73": ["035585111117", "T1"], "74": ["035585111148", "K2"], "75": ["035585111124", "K1"], "76": ["035585131214", "KP2"], "77": ["035585131115", "KP1"], "17": ["035585775203", "AST2"], "2": ["660048170303", "17030"], "4": ["660048170013", "17001"]};
+
 // Fotos pequenas demais para o Google (menos de 500×500): o feed usa a versão 800×800 da pasta g800
 const FEED_IMG = {"benebone_puppy.jpg": "g800/benebone_puppy.jpg", "chuckit_ultra_2pack.jpg": "g800/chuckit_ultra_2pack.jpg", "fam1.jpg": "g800/fam1.jpg", "fam11.jpg": "g800/fam11.jpg", "fam15.jpg": "g800/fam15.jpg", "fam151.jpg": "g800/fam151.jpg", "fam152.jpg": "g800/fam152.jpg", "fam153.jpg": "g800/fam153.jpg", "fam154.jpg": "g800/fam154.jpg", "fam155.jpg": "g800/fam155.jpg", "fam157.jpg": "g800/fam157.jpg", "fam17.jpg": "g800/fam17.jpg", "fam18.jpg": "g800/fam18.jpg", "fam22.jpg": "g800/fam22.jpg", "fam23.jpg": "g800/fam23.jpg", "fam31.jpg": "g800/fam31.jpg", "fam34new.jpg": "g800/fam34new.jpg", "fam42new.jpg": "g800/fam42new.jpg", "fam44new.jpg": "g800/fam44new.jpg", "fam50.jpg": "g800/fam50.jpg", "fam50new.jpg": "g800/fam50new.jpg", "fam78.jpg": "g800/fam78.jpg", "fam79.jpg": "g800/fam79.jpg", "fam9.jpg": "g800/fam9.jpg", "kong_classic_treats.jpg": "g800/kong_classic_treats.jpg", "kong_cozie_green.jpg": "g800/kong_cozie_green.jpg", "kong_highland_cow_v2.jpg": "g800/kong_highland_cow_v2.jpg", "kong_hippo.jpg": "g800/kong_hippo.jpg", "kong_squeakair_medium.jpg": "g800/kong_squeakair_medium.jpg", "kong_wildknots_brown.jpg": "g800/kong_wildknots_brown.jpg"};
 function photoUrl(key, images) {
@@ -156,6 +160,8 @@ exports.handler = async function (event) {
           price: Number(v.cartao).toFixed(2) + ' BRL',
           availability: inStock && v.available !== false && !(v.vstock != null && Number(v.vstock) <= 0) ? 'in_stock' : 'out_of_stock',
           brand: f.brand,
+          gtin: !many && GTIN[String(f.id)] ? GTIN[String(f.id)][0] : '',
+          mpn: !many && GTIN[String(f.id)] ? GTIN[String(f.id)][1] : '',
           category: googleCategory(f),
           productType: f.category,
           variantLabel: many ? label : '',
@@ -175,8 +181,7 @@ ${it.extra.map(u => `      <g:additional_image_link>${esc(u)}</g:additional_imag
       <g:price>${it.price}</g:price>
       <g:brand>${esc(it.brand)}</g:brand>
       <g:condition>new</g:condition>
-      <g:identifier_exists>no</g:identifier_exists>
-      <g:google_product_category>${esc(it.category)}</g:google_product_category>
+${it.gtin ? `      <g:gtin>${it.gtin}</g:gtin>\n      <g:mpn>${esc(it.mpn)}</g:mpn>\n` : '      <g:identifier_exists>no</g:identifier_exists>\n'}      <g:google_product_category>${esc(it.category)}</g:google_product_category>
 ${it.productType ? `      <g:product_type>${esc(it.productType)}</g:product_type>\n` : ''}${it.group ? `      <g:item_group_id>${esc(it.group)}</g:item_group_id>\n` : ''}${it.variantLabel ? `      <g:${it.variantAttr}>${esc(it.variantLabel)}</g:${it.variantAttr}>\n` : ''}      <g:shipping_weight>${it.kg} kg</g:shipping_weight>
 ${it.kg >= HEAVY_KG ? heavyShippingXml() : ''}    </item>`).join('\n');
 
