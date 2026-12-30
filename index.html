@@ -37,6 +37,14 @@
   "sameAs": ["https://instagram.com/bielyy_store", "https://maps.google.com/?cid=5041539207272085211", "https://g.page/r/Cds2qKIyJfdFEBM"]
 }
 </script>
+<!-- Meta Pixel (Facebook/Instagram): mede visitas e compras para os anúncios -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
+s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1056400210129075'); fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=1056400210129075&ev=PageView&noscript=1"></noscript>
 <!-- Google Analytics e Google Ads: é só preencher os códigos abaixo; com eles vazios nada é carregado -->
 <script>
 window.BIELYY_GOOGLE = {
@@ -54,7 +62,37 @@ window.BIELYY_GOOGLE = {
   gtag('js', new Date());
   ids.forEach(function(id){ gtag('config', id); });
 })();
+// Mesmo ID usado no catálogo (feed): produto com vários tamanhos/cores vira "id-1", "id-2"...
+function metaContentId(id, label){
+  try {
+    var f = (typeof PRODUCT_FAMILIES !== 'undefined' ? PRODUCT_FAMILIES : []).find(function(x){ return String(x.id) === String(id); });
+    if(!f) return { id: String(id), group: false };
+    var vs = (f.variants || []).filter(function(v){ return Number(v.cartao) > 0; });
+    var many = vs.length > 1 && new Set(vs.map(function(v){ return v.label; })).size > 1;
+    if(!many) return { id: String(f.id), group: false };
+    var i = vs.findIndex(function(v){ return v.label === label; });
+    return i > -1 ? { id: f.id + '-' + (i + 1), group: false } : { id: String(f.id), group: true };
+  } catch(e){ return { id: String(id), group: false }; }
+}
+function metaTrack(name, params){
+  try {
+    if(typeof fbq !== 'function') return;
+    var ev = { view_item: 'ViewContent', add_to_cart: 'AddToCart', begin_checkout: 'InitiateCheckout', purchase: 'Purchase' }[name];
+    if(!ev) return;
+    var items = (params && params.items) || [];
+    var ids = items.map(function(it){ return metaContentId(it.item_id, it.item_variant); });
+    var group = name === 'view_item' && ids.length && ids[0].group;
+    var value = Number(params && params.value) || items.reduce(function(s, it){ return s + (Number(it.price) || 0) * (it.quantity || 1); }, 0);
+    var data = { content_ids: ids.map(function(x){ return x.id; }), content_type: group ? 'product_group' : 'product',
+      contents: items.map(function(it, k){ return { id: ids[k].id, quantity: it.quantity || 1, item_price: Number(it.price) || 0 }; }),
+      value: Math.round(value * 100) / 100, currency: 'BRL', num_items: items.reduce(function(s, it){ return s + (it.quantity || 1); }, 0) };
+    if(items[0] && items[0].item_name) data.content_name = items[0].item_name;
+    if(name === 'purchase') fbq('track', ev, data, { eventID: 'compra-' + params.transaction_id });
+    else fbq('track', ev, data);
+  } catch(e){}
+}
 function bielyyTrack(name, params){
+  try { metaTrack(name, params); } catch(e){}
   try {
     var g = window.BIELYY_GOOGLE || {}; if(!g.ga4 && !g.ads) return;
     gtag('event', name, params || {});
@@ -84,7 +122,7 @@ function gaPurchase(nsu, value, items){
     sent.push(String(nsu)); localStorage.setItem(k, JSON.stringify(sent.slice(-30))); } catch(e){}
   try { gcrOptIn(nsu); } catch(e){}
   bielyyTrack('purchase', { transaction_id: String(nsu), currency: 'BRL', value: Number(value) || 0,
-    items: (items || []).map(function(i){ return { item_id: String(i.productId || ''), item_name: String(i.name || '').split(' (')[0], price: Number(i.unitPrice) || 0, quantity: i.qty || 1 }; }) });
+    items: (items || []).map(function(i){ return { item_id: String(i.productId || ''), item_variant: i.variant || undefined, item_name: String(i.name || '').split(' (')[0], price: Number(i.unitPrice) || 0, quantity: i.qty || 1 }; }) });
 }
 </script>
 <link rel="icon" type="image/jpeg" href="site-asset-0.jpg">
@@ -4612,7 +4650,10 @@ function updateLaunchBar(){
   if(a) a.href = 'https://wa.me/5511915971151?text=' + encodeURIComponent('Oi! Quero ser avisada quando a Bielyy Store inaugurar 💜');
 }
 function storeClosedMsg(){ pulseToast('A Bielyy Store inaugura em breve! 💜 Ainda não estamos aceitando pedidos.'); }
-function goToCheckout(){ closeCart(); if(STORE_CLOSED){ storeClosedMsg(); return; } if(!requireAccountForCheckout()) return; showView('checkout'); }
+function goToCheckout(){ closeCart(); if(STORE_CLOSED){ storeClosedMsg(); return; } if(!requireAccountForCheckout()) return; showView('checkout'); 
+  try { var ls = cartLines(); bielyyTrack('begin_checkout', { currency: 'BRL', value: Math.round(ls.reduce(function(t, l){ return t + (Number(l.variant.cartao) || 0) * l.qty; }, 0) * 100) / 100,
+    items: ls.map(function(l){ return { item_id: String(l.family.id), item_name: l.family.name, item_variant: l.variant.label, price: Number(l.variant.cartao) || 0, quantity: l.qty }; }) }); } catch(e){}
+}
 function renderCheckout(){
   const lines = cartLines();
   const list = document.getElementById('ckItemsList');
