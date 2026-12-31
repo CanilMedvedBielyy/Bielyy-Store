@@ -7,6 +7,7 @@ const { readToken } = require('../lib/session');
 const { notifyOrder } = require('../lib/mailer');
 const { checkOrder } = require('../lib/ambassadors');
 const { checkPrices } = require('../lib/price-guard');
+const { HANDLE } = require('../lib/infinitepay');
 
 const cpfOk = (v) => {
   const d = String(v || '').replace(/\D/g, '');
@@ -52,6 +53,12 @@ exports.handler = async function (event) {
     return { statusCode: 400, body: JSON.stringify({ error: 'Payload incompleto: precisa de handle e items' }) };
   }
 
+  payload.handle = HANDLE; // o pagamento é sempre para a conta da loja
+  payload.order_nsu = String(payload.order_nsu || '');
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(payload.order_nsu)) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'Número do pedido inválido. Atualize a página e tente de novo.' }) };
+  }
+
   // orderDetails vem do front-end só pra guardarmos (não é enviado pra InfinitePay)
   const orderDetails = payload.orderDetails || {};
   delete payload.orderDetails;
@@ -90,6 +97,16 @@ exports.handler = async function (event) {
   if (!pc.ok) {
     console.warn('Link recusado na conferência de preço:', JSON.stringify(Object.assign({ email: accountEmail, charged }, pc)));
     return { statusCode: 409, body: JSON.stringify({ error: pc.message, priceCheck: true }) };
+  }
+
+  // nunca sobrescreve um pedido que já existe
+  try {
+    if (await blobStore('orders', event).get(payload.order_nsu, { type: 'json' })) {
+      return { statusCode: 409, body: JSON.stringify({ error: 'Não deu para gerar o link agora. Tente de novo, por favor.' }) };
+    }
+  } catch (e) {
+    console.error('Erro ao conferir o número do pedido:', e);
+    return { statusCode: 503, body: JSON.stringify({ error: 'Não deu para gerar o link agora. Tente de novo em instantes.' }) };
   }
 
   try {
